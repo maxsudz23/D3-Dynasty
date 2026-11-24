@@ -15,6 +15,10 @@
   // sentences) and keep the list to six.
   const CHANGELOG = [
     {
+      date: 'Nov 24, 2026',
+      text: 'Every upgrade on the Facilities screen now has its own cartoon: a training room, a track, bleachers and a championship finish arch, in your team colors. Each one stays faded until you build it.'
+    },
+    {
       date: 'Nov 17, 2026',
       text: 'The franchise menu is now a wall of blocks that scrolls sideways. Hover a block to bring it to life: a new runner on the depth chart, a calendar tearing off pages, a buzzing phone, a glowing trophy case and more.'
     },
@@ -33,10 +37,6 @@
     {
       date: 'Nov 16, 2026',
       text: 'Dark mode is here. Turn it on with the Dark mode button in the header or in Settings.'
-    },
-    {
-      date: 'Nov 16, 2026',
-      text: 'Generated runners and recruits now have their own cartoon looks: hair, skin, faces, glasses and more. Tap Edit look on the depth chart to change how any of your non-real runners look.'
     }
   ];
 

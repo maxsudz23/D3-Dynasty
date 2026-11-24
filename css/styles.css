@@ -2017,6 +2017,37 @@ button.hub-tile:is(:hover, :focus-visible) .art {
 .gym__plate-hub { fill: #A7AEB5; }
 .gym__plate-label { fill: #E6E9EC; }
 
+/* Facilities screen art (js/ui/facility-art.js): fixed colors are fill
+   attributes, team colors come from these classes. */
+.fac-art {
+  grid-column: 1 / -1;
+  aspect-ratio: 16 / 9;
+  margin: -14px -14px 4px;
+  overflow: hidden;
+  background: #2A2F35;
+}
+
+.fac-art__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Not built yet: a faded preview of what the money buys. */
+.fac-art--unbuilt .fac-art__svg {
+  filter: grayscale(0.85) brightness(0.9);
+  opacity: 0.6;
+}
+
+.fa-team { fill: var(--team-primary); }
+.fa-soft { stroke: var(--team-primary); }
+.fa-team-dark { fill: color-mix(in srgb, var(--team-primary) 70%, #000000); }
+.fa-team-light { fill: color-mix(in srgb, var(--team-primary) 72%, #FFFFFF); }
+.fa-team-soft { fill: color-mix(in srgb, var(--team-primary) 75%, transparent); }
+.fa-team-text { fill: var(--team-primary); }
+.fa-text { font-family: var(--font-ui); font-weight: 800; }
+.fa-clock { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-weight: 700; }
+
 /* Texts: a phone with messages coming off it. */
 .art--texts {
   display: grid;

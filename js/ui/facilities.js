@@ -81,6 +81,7 @@
       const cost = F.nextCost(state, key);
       const why = F.blocker(state, cost);
       return h('li', { class: 'staff-card on-dark' },
+        this.art(key, lv > 0),
         h('div', null,
           h('p', { class: 'staff-card__name' }, item.label),
           h('p', { class: 'staff-card__line' }, effect)),
@@ -93,11 +94,17 @@
           })));
     },
 
+    // The upgrade's picture, faded until the first level is built.
+    art(key, built) {
+      return h('div', { class: `fac-art${built ? '' : ' fac-art--unbuilt'}` }, XC.facilityArt[key](XC.state.school || {}));
+    },
+
     championshipCard() {
       const state = XC.state;
       const done = state.facilities.championship;
       const why = done ? 'Built.' : F.blocker(state, F.CHAMPIONSHIP_COST);
       return h('li', { class: 'staff-card on-dark' },
+        this.art('championship', done),
         h('div', null,
           h('p', { class: 'staff-card__name' }, 'Championship grade'),
           h('p', { class: 'staff-card__line' }, `Wider lanes, timing mats and a finish chute fit for a title meet. You host the conference meet ${Math.round(F.CONF_HOST.championship * 100)}% of the time instead of ${Math.round(F.CONF_HOST.base * 100)}%.`)),
