@@ -16,6 +16,10 @@
   const CHANGELOG = [
     {
       date: 'Dec 7, 2026',
+      text: 'The LaVern Gibson Championship Course in Terre Haute is now traced from its official maps, hills included. DePauw races there, and so does nationals when it comes to Terre Haute.'
+    },
+    {
+      date: 'Dec 7, 2026',
       text: 'Real home courses now cover every conference. 106 schools race on the course they really host on, and 59 of those are traced from the official map: Carleton, St. Olaf, Kenyon, Calvin, Rowan, Berry and dozens more.'
     },
     {
@@ -33,10 +37,6 @@
     {
       date: 'Nov 17, 2026',
       text: 'New dynasties now pick a difficulty. Medium and Hard hide more numbers and make great recruits harder to land, and add scouting: recruits email you their PRs, your staff scouts them, and you host official visits.'
-    },
-    {
-      date: 'Nov 16, 2026',
-      text: 'Injuries now heal in weeks, not meets. Shin splints take one to three weeks, so a runner can be back by race day, and a stress reaction still costs a month or more.'
     }
   ];
 

@@ -371,8 +371,14 @@
     };
   };
 
+  // Nationals venues that are real courses in XC.courses.
+  const NATIONAL_COURSES = { 'LaVern Gibson Championship Course': 'lavern-gibson' };
+
   function nationalVenue(rng) {
     const name = U.pick(XC.names.nationalVenues, rng);
+    const id = NATIONAL_COURSES[name];
+    const real = id && XC.courses && XC.courses.byId(id);
+    if (real) return { name: real.name, type: real.type, seed: U.hash(`course|${id}`), courseId: id };
     const vrng = U.mulberry32(U.hash(`venue|${name}`));
     return { name, type: U.weightedKey({ flat: 3, rolling: 4, hilly: 1, mud: 2 }, vrng), seed: U.hash(`course|${name}`) };
   }
@@ -985,6 +991,9 @@
     // already on the schedule keep their stored course.
     const real = realVenue(state.school.id);
     if (real && state.homeCourse.courseId !== real.courseId && !state.homeCourse.custom) state.homeCourse = real;
+    // A real course's terrain can be corrected after research (LaVern Gibson
+    // went from flat to rolling once traced); keep the save's copy current.
+    else if (real && state.homeCourse.courseId === real.courseId && !state.homeCourse.custom) state.homeCourse.type = real.type;
     state.programs.forEach((sq) => {
       const squad = state.squads[sq];
       // Real runners taken out of the game leave saves that started with them.

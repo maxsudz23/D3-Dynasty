@@ -2951,26 +2951,97 @@
     ]
   };
 
-  // DePauw has no regular home meet; it hosted the 2024 NCAC Championships here.
+  // Traced from the venue's official 8,000 m and 6,000 m course maps, which
+  // the user supplied (the venue site blocks automated requests). Both maps
+  // share one base drawing; points are pixels on it (1035×800, north to the
+  // right). The hills are fitted to both maps' elevation profiles.
   COURSES['lavern-gibson'] = {
     name: 'LaVern Gibson Championship Cross Country Course',
     city: 'Terre Haute',
     state: 'IN',
-    type: 'flat',
+    type: 'rolling',
     kind: 'loop',
+    // Our sum of the rises on the maps' elevation profiles: about 59 m over
+    // the 8K and 43 m over the 6K, between 172 and 190 m.
+    climbPerKm: 7,
     features: [
       'Purpose-built championship course at the Wabash Valley Family Sports Center',
-      'A wide start box and a long diagonal straight to a big outer loop',
-      'Three inner loops that let races of different lengths share one start and finish'
+      'A wide start box and a long diagonal straight to the far corner, run twice by the men',
+      'A long top trail, two inner trails and a serpentine through the middle of the grounds',
+      'The low ground is the far corner; the start, the serpentine and the east side sit about 15 m higher'
     ],
-    confidence: 'medium',
-    notes: 'DePauw hosted the 2024 NCAC Championships here (men 8K, women 6K); it has held no regular home meet in 2022–2026. The available maps (copies hosted by MIT) are schematic outlines of trail corridors in two different drawings, so the layout is generated.',
+    confidence: 'high',
+    notes: 'DePauw hosted the 2024 NCAC Championships here (men 8K, women 6K); it has held no regular home meet in 2022–2026. Rose-Hulman, which is not in the game, also hosts here. Traced from the official maps: the men run two different laps (the inner trail and serpentine on lap 1, a short cut and the 7K loop on lap 2), and the women run one long route with the hairpin and serpentine. The traced men\'s and women\'s routes come within 0.3% of 8:6, and each kilometer mark falls where the maps print it. The hills fitted to the 8K profile also match the 6K profile (correlation 0.95).',
     sources: [
       'https://athletics.kenyon.edu/news/2024/11/3/womens-cross-country-owls-secure-sixth-place-at-ncac-championship.aspx',
       'https://wittenbergtigers.com/news/2024-25/NCAC-XC-Preview-2024',
       'https://www.terrehaute.com/lavern-gibson/about/',
       'https://mtfxc.mit.edu/xc/Maps/gibson-course-maps.pdf'
-    ]
+    ],
+    trace: {
+      mapSource: 'https://www.terrehaute.com/lavern-gibson/about/',
+      legs: {
+        // The start corner up the long diagonal straight to the far corner.
+        straight: { pts: [[895, 600], [870, 592], [735, 533], [600, 473], [435, 400], [300, 340], [175, 285], [100, 250], [76, 226], [66, 205], [72, 185]] },
+        // Men: up the outside of the far corner to the top trail.
+        outerW: { pts: [[72, 185], [78, 165], [90, 140], [110, 116], [132, 101], [150, 96]] },
+        // The long top trail to its far end and round to the 2K junction.
+        top: { pts: [[150, 96], [175, 95], [200, 97], [240, 97], [270, 90], [300, 83], [340, 78], [400, 73], [500, 71], [600, 72], [700, 74], [780, 78], [815, 88], [832, 105], [826, 124], [805, 138], [780, 146], [758, 152]] },
+        // The inner trail, run west from the 2K junction.
+        inner: { pts: [[758, 152], [730, 158], [690, 170], [640, 180], [590, 184], [545, 178], [500, 162], [460, 145], [440, 132], [400, 108], [370, 97], [330, 93], [298, 96]] },
+        // A U-turn from the inner trail's west end onto the lower trail.
+        uturn: { pts: [[298, 96], [279, 104], [270, 122], [274, 140], [290, 149]] },
+        // Women: from the far corner along the west end of the lower trail.
+        lowerW: { pts: [[72, 185], [82, 176], [97, 166], [150, 153], [200, 147], [250, 146], [290, 149]] },
+        // The lower trail east to the 3K junction.
+        lower: { pts: [[290, 149], [340, 153], [390, 170], [412, 181], [450, 195], [490, 210], [525, 228], [560, 233], [595, 234], [665, 226], [740, 216], [788, 216]] },
+        // Women's first pass: the short link up from the lower trail to the inner one.
+        hook: { pts: [[525, 228], [552, 226], [565, 212], [562, 195], [545, 178]] },
+        // Women: the small hairpin at the west end, back onto the top trail.
+        hairpin: { pts: [[298, 96], [265, 106], [235, 112], [200, 122], [160, 132], [135, 130], [126, 118], [133, 104], [150, 96]] },
+        // Men's lap 2: the short cut from the 2K junction to the 3K junction.
+        hookR: { pts: [[758, 152], [742, 165], [740, 185], [750, 203], [770, 213], [788, 216]] },
+        // The east side: from the 3K junction down the outside to the start corner.
+        east: { pts: [[788, 216], [850, 222], [885, 236], [908, 262], [916, 290], [925, 320], [940, 362], [950, 395], [954, 425], [954, 455], [952, 490], [948, 530], [940, 560], [930, 580], [915, 597], [895, 600]] },
+        // The serpentine (men's 4K, women's 5K).
+        curl: { pts: [[908, 262], [914, 288], [900, 297], [880, 285], [860, 265], [845, 245], [810, 235], [770, 237], [730, 250], [700, 264], [655, 270], [620, 270], [607, 280], [605, 320], [605, 385], [610, 410], [630, 425], [680, 445], [705, 452], [717, 440], [712, 420], [690, 397], [660, 380], [645, 365], [650, 347], [680, 340], [730, 340], [780, 352], [805, 360], [830, 356], [870, 340], [900, 332], [920, 337], [932, 350], [940, 362]] },
+        // Men's lap 2: the 7K loop inside the east side.
+        loop7: { pts: [[952, 470], [935, 485], [900, 490], [860, 488], [815, 477], [770, 462], [745, 462], [740, 478], [752, 498], [785, 510], [840, 515], [890, 516], [920, 522], [936, 536], [944, 552]] }
+      },
+      races: {
+        M: {
+          label: 'Two laps up the long straight and round the top trail: the inner trail and serpentine on lap 1, a short cut and the 7K loop on lap 2',
+          path: [
+            { leg: 'straight' }, { leg: 'outerW' }, { leg: 'top' }, { leg: 'inner' }, { leg: 'uturn' }, { leg: 'lower' },
+            { leg: 'east', to: [908, 262] }, { leg: 'curl' }, { leg: 'east', from: [940, 362] },
+            { leg: 'straight' }, { leg: 'outerW' }, { leg: 'top' }, { leg: 'hookR' },
+            { leg: 'east', to: [952, 470] }, { leg: 'loop7' }, { leg: 'east', from: [944, 552] },
+            { leg: 'straight', to: [515, 433] }
+          ]
+        },
+        W: {
+          label: 'Up the long straight, the lower and inner trails, the hairpin and top trail, the inner and lower trails again, then the serpentine',
+          path: [
+            { leg: 'straight' }, { leg: 'lowerW' }, { leg: 'lower', to: [525, 228] }, { leg: 'hook' }, { leg: 'inner', from: [545, 178] },
+            { leg: 'hairpin' }, { leg: 'top' }, { leg: 'inner' }, { leg: 'uturn' }, { leg: 'lower' },
+            { leg: 'east', to: [908, 262] }, { leg: 'curl' }, { leg: 'east', from: [940, 362] },
+            { leg: 'straight', to: [515, 433] }
+          ]
+        }
+      },
+      // Fitted to the 8K profile: the far corner is low; the start corner,
+      // the middle of the straight, the serpentine and the east side are high.
+      hills: [
+        { x: 790, y: 370, r: 180, h: 1 },
+        { x: 430, y: 340, r: 180, h: 0.64 },
+        { x: 970, y: 610, r: 180, h: 0.79 },
+        { x: 670, y: 40, r: 180, h: 0.56 },
+        { x: 520, y: 520, r: 180, h: 0.63 },
+        { x: 970, y: 250, r: 180, h: 0.5 }
+      ],
+      layoutLabel: 'A long start straight and trails off it, with a serpentine',
+      describe: 'A purpose-built championship course: a long start straight, a top trail, inner trails and a serpentine'
+    }
   };
 
   // Traced from PLU's course map in the 2025 NWC Championships digital meet

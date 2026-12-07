@@ -32,7 +32,7 @@ Shipped 2026-11-16 (`js/facilities.js`, `js/ui/facilities.js`). CLAUDE.md, "Faci
 
 **State of the repo:** the 14-conference course work shipped on 2026-12-07 (committed, pushed and deployed to https://d3dynasty.com).
 
-**Numbers:** 97 courses (52 traced, 45 venue only); 106 of 143 schools on a real course, 59 of them traced; 37 schools not found. Details are in "The other 14 conferences (2026-11-24)" below.
+**Numbers:** 97 courses (53 traced, 44 venue only); 106 of 143 schools on a real course, 60 of them traced; 37 schools not found. LaVern Gibson (DePauw) was traced on 2026-12-07 from official maps the user supplied (see "LaVern Gibson (2026-12-07)" below). Details are in "The other 14 conferences (2026-11-24)" below.
 
 **Checks passed before shipping:**
 - The data check (every `homeOf` points to a real school and course, sources, confidence, legs, M/W length) found no problems.
@@ -46,15 +46,23 @@ Shipped 2026-11-16 (`js/facilities.js`, `js/ui/facilities.js`). CLAUDE.md, "Faci
 3. `schools.js` is unchanged: Skidmore and William Paterson appear to have no cross country program, Allegheny (PAC), Brockport and Geneseo (Empire 8), New Paltz (NJAC from 2026) and Hendrix (SCAC) have changed conference, and the SAA no longer lists Sewanee. The game keeps its current list.
 
 **Other loose ends from the same sessions:**
-- The facilities art (commit `ae1026d`) is live. Its GroupMe announcement was shown as a dry run and not sent.
+- The facilities art (commit `ae1026d`) is live. Its GroupMe announcement was never sent, and on 2026-12-07 the user decided not to announce it. The real home courses announcement was posted that day.
 - Background music was dropped: the five tracks the user found are Infraction's, sold through InAudio, whose written license only covers videos.
 
 **Next steps:**
 - Trace venue-only courses as maps turn up. The quickest wins are the maps behind Cloudflare checks (Wooster, Kalamazoo, Trine, Oswego, Williams), which a real browser can open.
-- Real regional and nationals venues (several regional sites are now traced: Whitetail, Max course, Green Hill Park, Panorama Farms, Fredonia, Milo McIver, Big Spring, DREAM Park, Stockton).
-- Traced hills where maps have elevation profiles (only Hoffmann's climb and one Fortin Park hill so far).
+- Real regional and nationals venues. LaVern Gibson is now one of the six nationals venues on its traced course (`NATIONAL_COURSES` in `season.js`); Lake Breeze Golf Club is also real but not in `courses.js`, and the other four names are made up. Several regional sites are now traced ( Whitetail, Max course, Green Hill Park, Panorama Farms, Fredonia, Milo McIver, Big Spring, DREAM Park, Stockton).
+- Traced hills where maps have elevation profiles (Hoffmann's climb, one Fortin Park hill, and LaVern Gibson's fitted profile so far).
 
 **How to run another batch:** recreate the toolkit in the appendix at the end of this file in a scratchpad folder (set `$K` in the brief and the paths in the scripts), then give each agent its conference and the brief. Merge each checked fragment with `merge.js`, use `strip-trace.js` for a trace that fails the length check because its maps contradict themselves, and finish with `sheet.js` and `racecheck.js` at the three sizes.
+
+### LaVern Gibson (2026-12-07)
+
+- **Maps:** the official 8,000 m and 6,000 m course maps with elevation profiles, supplied by the user (the venue site, terrehaute.com, answers automated requests with 403). Both share one base drawing, so one set of legs serves both races.
+- **Routes:** the men run two different laps: lap 1 takes the inner trail and the serpentine, lap 2 a short cut from the 2K junction and the 7K loop inside the east side. The women run the lower and inner trails, the west hairpin and top trail, the inner and lower trails again, then the serpentine. M/W length vs 8:6 is +0.4%, and every kilometer mark falls where the maps print it.
+- **Hills:** six bumps fitted by least squares to the 8K profile (correlation 0.95); they match the 6K profile too (0.95), which wasn't used in the fit. The profiles sum to about 59 m of climb over 8K and 43 m over 6K, so the course is now `rolling` at 7 m/km (it was a guessed `flat`). `S.migrate` updates a non-custom real home course's stored terrain to match.
+- **Hosts:** DePauw (2024 NCAC). Rose-Hulman also hosts here but isn't one of the game's schools.
+- **Nationals:** the nationals venue name "LaVern Gibson Championship Course" now builds the real course (`NATIONAL_COURSES` in `season.js`); meets already scheduled keep their stored course.
 
 ### Progress report (2026-11-12)
 
@@ -147,7 +155,6 @@ Shipped 2026-11-16 (`js/facilities.js`, `js/ui/facilities.js`). CLAUDE.md, "Faci
 | Ohio Wesleyan | Liberty Park, Powell | 2023 sketch unreadable; 2012 maps are 8K/5K |
 | Wooster | L.C. Boles Golf Course | 2022 NCAC maps behind a Cloudflare check |
 | Allegheny | Robertson Athletic Complex | Only the women's 6K map |
-| DePauw | LaVern Gibson | Hosted the 2024 NCAC there; schematic maps only |
 | Vassar | Vassar Farm and Ecological Preserve | No map online |
 | Hobart and William Smith | Seneca Lake State Park | No map |
 | RPI | Saratoga Spa State Park | No race map; RPI moved its 2026 meet to the Washington County Fairgrounds |
