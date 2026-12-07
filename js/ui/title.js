@@ -15,6 +15,10 @@
   // sentences) and keep the list to six.
   const CHANGELOG = [
     {
+      date: 'Dec 7, 2026',
+      text: 'Real home courses now cover every conference. 106 schools race on the course they really host on, and 59 of those are traced from the official map: Carleton, St. Olaf, Kenyon, Calvin, Rowan, Berry and dozens more.'
+    },
+    {
       date: 'Nov 24, 2026',
       text: 'Every upgrade on the Facilities screen now has its own cartoon: a training room, a track, bleachers and a championship finish arch, in your team colors. Each one stays faded until you build it.'
     },
@@ -33,10 +37,6 @@
     {
       date: 'Nov 16, 2026',
       text: 'Injuries now heal in weeks, not meets. Shin splints take one to three weeks, so a runner can be back by race day, and a stress reaction still costs a month or more.'
-    },
-    {
-      date: 'Nov 16, 2026',
-      text: 'Dark mode is here. Turn it on with the Dark mode button in the header or in Settings.'
     }
   ];
 

@@ -146,32 +146,13 @@ Project skills in `.claude/skills/` load automatically in this repo:
   - `C.layoutFor` builds a course with a `trace` through `C.fromTrace`. A course without one is generated, steered by its `kind` and `climbPerKm`.
   - **Traces:** points in the source map's pixel coordinates, drawn in running direction, with optional `rotate`. Each race is a list of leg segments `{ leg, from?, to?, laps?, reverse? }`, where from/to are leg fractions or `[x, y]` points on the leg. Traced routes may cross themselves; `C.isClear` only applies to generated ones. Smoothing moves a closed leg's first point, so `C.fromTrace` rotates each loop to start at the point nearest the traced first point. A segment's default `from` of 0 is then where the tracer put it.
   - Distances come from scaling each race's path to its race length, so a good trace has men's/women's path lengths near 8:6. The data check flags anything more than 12% off.
-  - **Status by conference** (`ROADMAP.md`, Real home courses, has the per-course research notes):
-    - **UAA** (shipped 2026-11-12, commit `64be998`): traced WashU (SIUE), Chicago (St. James Farm), Case (Squire Valleevue Farm), CMU (Youthtowne Fields), Rochester (Genesee Valley Park) and Brandeis (Highland Park, Attleboro).
-    - **CCIW** (2026-11-16): Wheaton (IL) and North Central share the traced St. James Farm. Also traced: Augustana (Saukie Golf Course, high), Illinois Wesleyan (Maxwell Park, from the 2016 CCIW maps, medium) and Elmhurst (Eldridge Park, a 2K loop run 4 and 3 times, medium). North Park has its real venue but a generated layout (see below). Carthage and Millikin are left generated.
-    - **NESCAC** (2026-11-12): traced Middlebury (golf course), Bowdoin (Pickard Field), Bates (Wainwright, South Portland), Wesleyan (Long Lane Farm) and Trinity (Wickham Park). Williams, Colby, Hamilton and Conn College have their real venue but a generated layout (see below).
-    - Every other program is still generated.
-  - Only names, facts, sources and our traced points ship. Never ship map images.
-  - **Courses we couldn't find or make:** researched schools left on generated venues. Keep this list current, and revisit a school when a map turns up.
-
-    | School | Conference | Why |
-    |---|---|---|
-    | NYU | UAA | No home meet in 2022–2026. It ran an invitational at Van Cortlandt Park until about 2008, but there's no college 8K/6K map. |
-    | Emory | UAA | No regular home meet. It hosted the 2022 UAA Championships at Nash Farm Battlefield in Hampton, GA, but the map is gone: Emory's old site is in maintenance mode, and the web archive has only error pages. |
-    | Amherst | NESCAC | Its on-campus course (fields and the Wildlife Sanctuary) is short and rarely used: the 2025 Little Three ran 6K/4K there. No map or 8K/6K format; Amherst hosted the 2023 NESCACs at UMass's course instead. |
-    | Tufts | NESCAC | No home meet in 2022–2026. Its old Grafton farm course (1999–2008) has no map; Franklin Park in Boston is a regular venue but not Tufts's course. |
-    | Carthage | CCIW | No home meet in 2022–2026 (schedule "home" flags are other schools' meets). Its men's time trial and several meets are at UW-Parkside's Wayne E. Dannehl course, which has full 8K/6K maps, but that's Parkside's course; using it is the user's call. |
-    | Millikin | CCIW | The H.W. Wright Classic moves between South Shores Park and old Scovill Golf Course (now Scovill Park West) in Decatur, at 2 mi to 8K. No map of either; the 2026 meet page's course photo link is broken. |
-
-  - **Venues found but not traced:** in `data/courses.js` with real name, terrain and sources but no `trace`, so the layout is generated. Trace them when a usable map turns up.
-
-    | School | Venue | Why no trace |
-    |---|---|---|
-    | Williams | Mt. Greylock XC Loops, Williamstown MA | No map: the 2008 map images return 404 with no archive, and the team site is behind a Cloudflare challenge. |
-    | Colby | Quarry Road Trails, Waterville ME | No race map or lap structure, so even loop or point-to-point is unknown. No home meet since a 2022 dual. |
-    | Hamilton | Hamilton College XC Course, Clinton NY | The only maps (2014) predate the rebuild for the new baseball and softball fields. |
-    | Conn College | Harkness Memorial State Park, Waterford CT | The map has no arrows, and its km labels conflict with Conn's turn-by-turn description. Conn's course-tour videos could settle the order. |
-    | North Park | Schiller Woods, Schiller Park IL | The 2024–2025 opener (5K) has no map or description; flat is inferred from the floodplain setting. Its pre-2012 home course, Montrose Harbor, has 2011 CCIW 8K/6K maps but isn't used now. |
+  - **Status (2026-11-24, shipped 2026-12-07):** every conference has been researched. 97 courses in `data/courses.js`: 52 traced, 45 venue only (real name, terrain and kind, generated layout). 106 of 143 schools map to a real course, 59 of them traced. `ROADMAP.md` ("Real home courses") has each conference's results, the judgment calls, and the full lists of venue-only and not-found schools with reasons. Its "Where we are" section has the current state and the decisions made, and its appendix saves the agent brief and check/merge scripts for the next batch. Keep those lists current, and revisit a school when a map turns up.
+    - First pass: UAA (2026-11-12, commit `64be998`), NESCAC (2026-11-12) and CCIW (2026-11-16).
+    - The other 14 conferences (2026-11-24): one research-and-trace agent per conference, about 5 at a time, working from a shared brief, each writing a fragment that was checked (data check, M/W length, overlay on the source map, game render) and merged.
+  - **Rules from the research:**
+    - A school maps to a venue it hosts on now, or to the venue of a conference or regional meet it hosted. It never maps to a venue it only races at (Claremont-Mudd-Scripps races on Pomona-Pitzer's course but never hosts, so it stays generated).
+    - A trace whose men's/women's lengths are more than 12% off 8:6 because the maps contradict each other becomes venue only (Highland 9, Luther). The one exception is Bush's Pasture Park (Willamette): its women's route is the real 5K, stretched to 6K, so it reads +20.9% by design.
+    - Several maps sit behind Cloudflare bot checks (Wooster, Kalamazoo, Trine, Oswego); those venues can be traced from a real browser.
 - **Where courses come from:** every school has a fixed home course from `S.venueFor`: its real course when `XC.courses.forSchool` has one, otherwise one seeded by school id, with the same name, terrain and layout on every visit.
   - The user's own course is `state.homeCourse = { name, type, seed, courseId?, kind?, custom? }`. New games start on the school's real course. `S.migrate` moves an old save's random home course onto the real one unless `homeCourse.custom` is set, which the Facilities course editor sets. A renamed real course keeps its `courseId` (and trace). `kind` ('loop' or 'point') is passed to `C.generate` for custom courses; generated courses without it are unchanged. Meets already on the schedule keep their stored course, except that course work updates home meets that haven't run.
   - The nationals venue is seeded by its venue name.
