@@ -82,6 +82,8 @@
     // render() redirected to another screen, which has drawn itself.
     if (current !== screen) return;
     XC.ui.renderLegend(screen.legend ? screen.legend(params) : []);
+    // Tutorial tips for this screen, the first time it opens.
+    if (XC.tutorial) XC.tutorial.onScreen(name);
     window.scrollTo(0, 0);
     const focusTarget = root.querySelector('[data-autofocus]');
     if (focusTarget) focusTarget.focus({ preventScroll: true });

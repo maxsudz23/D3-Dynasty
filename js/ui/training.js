@@ -45,7 +45,7 @@
     render(root) {
       const state = XC.state;
       if (!state) return XC.go('title');
-      if (state.phase !== 'season') return XC.go('hub');
+      if (!T.inSeason(state)) return XC.go('hub');
       T.ensurePlans(state);
       XC.save();
       this.root = root;
@@ -57,7 +57,7 @@
     },
 
     meet() {
-      return XC.state.schedule[XC.state.meetIndex];
+      return T.meetNow(XC.state);
     },
 
     draw() {
@@ -83,8 +83,14 @@
       const state = XC.state;
       const sq = XC.activeSquad;
       const meet = this.meet();
-      const layout = XC.course.layoutFor(meet.course);
-      const gap = T.gapWeeks(state.meetIndex);
+      const gap = T.blockWeeks(state);
+      // Cross country: the course. Track: the surface and the events.
+      const venue = meet.sport === 'track'
+        ? `${XC.track.SEASONS[meet.season].label}: ${meet.events.map((ev) => XC.track.EVENTS[ev].short).join(', ')}`
+        : (() => {
+          const layout = XC.course.layoutFor(meet.course);
+          return `${XC.race.COURSES[meet.course.type].label}, ${Math.round(layout.climbPerKm)} m climb per km`;
+        })();
       const roster = state.squads[sq].roster;
       const avgFatigue = U.avg(roster.map((a) => T.dayFatigue(state, a)));
       const hasStaff = XC.staff.has(state);
@@ -94,7 +100,7 @@
         h('h2', { class: 'meet-hero__name' }, `${S.squadLabel(sq)} workout day`),
         h('p', { class: 'meet-hero__facts' },
           h('span', null, `${gap} week${gap === 1 ? '' : 's'} to race day`),
-          h('span', null, `${XC.race.COURSES[meet.course.type].label}, ${Math.round(layout.climbPerKm)} m climb per km`),
+          h('span', null, venue),
           sees('condition') ? h('span', null, `Team fatigue ${Math.round(avgFatigue)} (${T.fatigueLabel(avgFatigue).toLowerCase()})`) : null),
         h('p', { class: 'training-hero__advice' }, T.blockAdvice(state)));
 
@@ -536,7 +542,7 @@
             h('p', { class: 'results-hero__sub' }, cooked.length
               ? `${cooked.length} ran past their limit and will carry the fatigue into the ${meet.name}.`
               : `Fatigue numbers are what each runner carries into the ${meet.name}.`)),
-          h('div', { class: 'results-hero__rep' }, h('strong', null, String(T.gapWeeks(state.meetIndex))), h('span', null, 'Weeks out'))),
+          h('div', { class: 'results-hero__rep' }, h('strong', null, String(T.blockWeeks(state))), h('span', null, 'Weeks out'))),
         ui.panel(`${S.squadLabel(sq)} workout report`, table, { aside: meet.name }),
         h('div', { class: 'actions actions--end' },
           ui.button('Back to hub', () => XC.go('hub'), { variant: 'ghost' }),

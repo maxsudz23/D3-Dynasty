@@ -34,7 +34,7 @@
 
       const threads = items.length
         ? h('ol', { class: 'phone__threads' }, items.map((it) => this.thread(it)))
-        : h('p', { class: 'phone__empty' }, state.phase === 'season'
+        : h('p', { class: 'phone__empty' }, S.inSeason(state)
           ? 'No texts this week.'
           : 'Runners text between meets during the season.');
 
@@ -53,7 +53,7 @@
           h('span', { class: X.moraleOf(a) > 0 ? 'delta delta--up' : 'delta delta--down' }, `${X.moraleLabel(X.moraleOf(a))} (${U.signed(X.moraleOf(a), 1)})`))))
         : h('p', { class: 'muted' }, 'Everyone is steady.');
 
-      const meet = S.currentMeet(state);
+      const meet = S.nextMeet(state);
       this.root.appendChild(h('div', { class: 'texts' },
         phone,
         h('div', { class: 'stack texts__side' },
@@ -63,7 +63,7 @@
             h('li', null, meet ? `Unanswered texts expire when the ${meet.name} runs, and the runner feels ignored.` : 'Unanswered texts expire when the next meet runs.'))),
           XC.difficulty.shows(state, 'condition') ? ui.panel('Team morale', moodList, { aside: S.squadLabel(sq) }) : null,
           h('div', { class: 'actions' },
-            state.phase === 'season' && T.pending(state)
+            T.pending(state)
               ? ui.button('Plan workouts', () => XC.go('training'), { variant: 'primary', attrs: { 'data-nav': '' } })
               : null,
             ui.button('Back to hub', () => XC.go('hub'), { variant: 'ghost', attrs: { 'data-nav': '' } })))));

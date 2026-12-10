@@ -25,13 +25,13 @@ Project skills in `.claude/skills/` load automatically in this repo:
 
 ## Hard constraints
 `main` is no longer bound by the Website #2 rubric. Libraries and APIs are allowed if a feature needs them, but keep this framework:
-- No build step and no ES modules. Scripts are classic `defer` scripts that hang off one `window.XC` namespace, so the page works from `file://`. Load order in `index.html` matters: engine files first (`util`, `storage`, `audio`, data, `athletes`, `looks`, `race`, `course`, `training`, `staff`, `texts`, `facilities`, `difficulty`, `scouting`, `api`, `season`), then UI, then `main.js`.
+- No build step and no ES modules. Scripts are classic `defer` scripts that hang off one `window.XC` namespace, so the page works from `file://`. Load order in `index.html` matters: engine files first (`util`, `storage`, `audio`, data, `athletes`, `looks`, `race`, `course`, `training`, `staff`, `texts`, `facilities`, `difficulty`, `scouting`, `api`, `season`, `track`), then UI (`ui/tutorial.js` after `ui/hub-art.js`, `ui/track.js` after `ui/race-view.js`), then `main.js`.
 - No inline styles. Setting CSS custom properties from JS is fine. No `onclick` attributes, no `innerHTML`; build DOM with `XC.util.h()` and `XC.util.svg()`.
 - The console must stay error-free, including on hosted pages. Hosted pages request a favicon (`favicon.svg` is linked in `index.html`), and `file://` never shows that error.
 - APIs need graceful failure handling, and browser APIs need handling for denied permissions.
 
 ## Architecture
-- **Engine** (pure, testable in node with `global.window = global`): `util.js`, `data/schools.js`, `data/logos.js`, `data/names.js`, `data/places.js`, `data/courses.js`, `athletes.js`, `looks.js`, `race.js`, `course.js`, `training.js`, `staff.js`, `texts.js`, `facilities.js`, `difficulty.js`, `scouting.js`, `api.js`, `season.js`.
+- **Engine** (pure, testable in node with `global.window = global`): `util.js`, `data/schools.js`, `data/logos.js`, `data/names.js`, `data/places.js`, `data/courses.js`, `athletes.js`, `looks.js`, `race.js`, `course.js`, `training.js`, `staff.js`, `texts.js`, `facilities.js`, `difficulty.js`, `scouting.js`, `api.js`, `season.js`, `track.js`.
 - **UI:** `ui/common.js` holds the theme, crest, portraits, chrome, toasts and confirm dialog. `ui/avatar.js` draws runner looks (loaded right after `common.js`), and `ui/hub-art.js` draws the hub menu art (after `avatar.js`).
   - `ui.setTheme(primary, accent, school)` also sets `--team-logo` to the school's logo (absolute URL), or `none`. `body::before` draws it at 10% opacity over the background stripes. Schools without a logo and custom schools show nothing. Pass the school wherever a real school's theme is applied.
   - `ui.crest(school)` draws the school's athletics logo on a white shield edged in its primary color when `XC.logos.pathFor(school)` has one, and the generated monogram otherwise. Custom schools (id `custom`) and any logo that fails to load get the monogram.
@@ -41,7 +41,7 @@ Project skills in `.claude/skills/` load automatically in this repo:
 - **Screen hooks:** each screen registers on `XC.screens[name]` with any of:
   - `title`, `render(root, params)`, `legend()`, `onKey(e)`, `back()`, `onSquadChange()`, `cleanup()`, `squadTabs`, `context`
   - `canChangeSquad()`: return false to block squad switching. The wheel uses it while spinning.
-- **Screens:** `title`, `setup`, `hub`, `schedule`, `trophies`, `settings`, `staff`, `facilities`, `texts`, `look`, `recruit`, `roster`, `wheel`, `training`, `meet`, `race`, `results`, then the offseason screens.
+- **Screens:** `title`, `setup`, `hub`, `schedule`, `trophies`, `settings`, `staff`, `facilities`, `texts`, `look`, `recruit`, `roster`, `wheel`, `training`, `meet`, `race`, `results`, the track screens (`events`, `trackmeet`, `trackrace`, `trackresults`, `trackrecap`), then the offseason screens. `main.js` calls `XC.tutorial.onScreen(name)` after each screen draws.
 - **Router:** `main.js` (`XC.go(name, params)`, `XC.refresh()`, `XC.setSquad()`). The global keys are Q/E for squad, Esc for back, M for mute and arrows to move focus between elements marked `[data-nav]`.
   - **View transitions:** moving to a different screen runs inside `document.startViewTransition` (a 160 ms cross-fade of the page), so the new screen draws one frame after `XC.go` returns. It's instant for same-screen redraws (`XC.refresh`, squad changes), redirects from inside a `render`, reduced motion, and browsers without the API. Keys are ignored while a swap is pending, and a later `XC.go` cancels an earlier pending one.
   - Don't read the new screen's DOM right after `XC.go`. Browser test scripts should emulate `prefers-reduced-motion: reduce` (instant swaps) or wait about 300 ms.
@@ -50,9 +50,10 @@ Project skills in `.claude/skills/` load automatically in this repo:
 - **Legend items:** `{ key, label, action, keyboardOnly? }`. Set `keyboardOnly: true` on items that repeat an on-screen control (squad tabs, the sound toggle, "Enter: select focused"), so touch screens hide them.
 - **Guard actions in the function itself:** keyboard shortcuts and legend buttons call screen methods directly and skip the disabled buttons, so every action must check its own preconditions. The wheel freeze came from this.
 - **State:** `XC.state` is saved to localStorage key `d3dynasty.save.v1` (version 1; the pre-rename key `harriers27.dynasty.v1` is still read as a fallback). `XC.live` holds values that aren't saved, such as the latest race sims used for the animation.
-  - `S.migrate(state)` runs on every load and fills in fields older saves lack: `homeCourse`, `training`, `staff` (via `XC.staff.ensure`), `facilities` and `funds` (via `XC.facilities.ensure`), `inbox`, `squad.plans` (also pruned of runners who left), athlete `fatigue`/`form`/`morale`, `look` for generated runners, prospects and graduates, and `difficulty`/`recruitMode` (old saves become Easy with the wheel).
+  - `S.migrate(state)` runs on every load and fills in fields older saves lack: `homeCourse`, `training`, `staff` (via `XC.staff.ensure`), `facilities` and `funds` (via `XC.facilities.ensure`), `inbox`, `squad.plans` (also pruned of runners who left), athlete `fatigue`/`form`/`morale`, `look` for generated runners, prospects and graduates, and `difficulty`/`recruitMode` (old saves become Easy with the wheel). `XC.track.migrate` adds `track`, `trackRecords`, athlete `tpr` and the tutorial (see Track and field).
   - New saved fields must be added there.
-- **Phases:** `preseason` (recruiting wheel) → `season` (`meetIndex` 0–5, each meet preceded by a workout day in `state.training`) → `recap` → `graduation` → `progression` → `cut` → `S.startNewSeason` → `preseason`. `S.runMeet` saves results before the race animation plays, so reloading can't reroll a race.
+- **Phases:** `preseason` (recruiting wheel) → `season` (`meetIndex` 0–5, each meet preceded by a workout day in `state.training`) → `recap` → `indoor` → `trackrecap` → `outdoor` → `trackrecap` → `graduation` → `progression` → `cut` → `S.startNewSeason` → `preseason`. `S.runMeet` (and `XC.track.runMeet`) saves results before the race animation plays, so reloading can't reroll a race.
+  - `T.inSeason(state)` is true in `season`, `indoor` and `outdoor`, and `T.isTrack` in the two track phases. Training code reads the current schedule and block through `T.scheduleOf`, `T.meetNow`, `T.blockWeeks` and `T.blockList` (track meets carry their own `gap`), never `state.schedule[state.meetIndex]` directly.
 
 ## Game rules (in `season.js`, `athletes.js`, `race.js`)
 - Ratings are SPD, END, HIL, KCK, IQ, DUR and MNT. OVR weights END at 0.3, SPD at 0.2 and the others at 0.1 each, capped at 99. Potential grades A–D set offseason growth.
@@ -168,6 +169,7 @@ Project skills in `.claude/skills/` load automatically in this repo:
   - VO2 max: track intervals or on/off floats.
   - Hills: long repeats, short sprints, or a hilly tempo loop.
   - Fartlek/cutdown: surges, a cutdown run, or a broken cutdown.
+  - Speed / race pace (`speed`, added with track): race-pace reps, lactate reps, broken 800s and flys, at 1500, 800 or 400 pace. Main stat KCK. Rest counts for more (`restFloor` 0.2) and flys stretch time to exhaustion (`tteMult` 5). The track facility bonus applies. `pickType` scores it 0.5 + 1.8 × the group's share of middle-distance runners (`XC.track.isMiddle`) on the track and only 0.15 in cross country, and hills drop out on the track. Auto plans picked it for 24% of track groups and 0 of 540 XC groups.
 - **Dose:** `T.dose = load / capacity`.
   - Load is `work minutes × i² × type multiplier × density × strain multiplier`. Hills carry 1.5× load.
   - Capacity is `14.8 + (END−60)·0.1 + (DUR−60)·0.06 + (MNT−60)·0.03 + (year−1)·0.8`, clamped to 9–26.
@@ -177,6 +179,7 @@ Project skills in `.claude/skills/` load automatically in this repo:
   - VO2 max: 5K pace 16, 3K pace 9, mile pace 4.5 minutes.
   - Hills: controlled 30, strong 12, all-out 5 minutes.
   - Fartlek: relaxed 70, moderate 40, aggressive 20 minutes.
+  - Speed: 1500 pace 4, 800 pace 1.8, 400 pace 0.75 minutes.
   - Better END stretches the limit slightly.
   - `strain = work / tte × rest density`, and cost is multiplied by `1 + 1.2 × max(0, strain − 0.8)^1.3`.
   - The plan screen warns when strain is over 100%.
@@ -225,6 +228,7 @@ Project skills in `.claude/skills/` load automatically in this repo:
   - `condition` (fatigue, form, morale, injury risk): Easy and Medium. Hard hides the fatigue meters and numbers, the FTG column, the meet preview's Form/Fatigue columns and worn-out notice, the runner-plan fatigue, the texts' fatigue and team-morale panel, and the roster card's fatigue/form/morale. Instead, on Hard every block up to two runners at 32+ fatigue text "my legs are dead" on top of the usual texts.
   - `autoPlan`: Easy and Medium. Hard has no Auto plan, Staff plan or head-coach Suggest (the functions and the A key check it too); "Staff suggestion" stays when an assistant is signed. `T.ensurePlans` uses `T.manualPlan` on Hard: one "Group A" on a standard threshold session and everyone on a recovery run.
   - `ovrInEmails`: Easy and Medium. Hard's recruit emails carry PRs only.
+  - Track (`D.eventFit`, `D.doubleCost`, the `autoEvents` flag): Easy shows each event's projected time and an A–D fit grade, Medium the grade only, Hard neither (specialty and ratings only). Easy and Medium start everyone on auto-picked events and have Auto-assign; Hard starts each runner on their specialty's main event only. Doubling costs 1.5 rating points in the second race (2.5 on Hard).
 - **Recruit quality** (`D.range`, `D.ovrAt`): Easy keeps `S.repWindow` (a 20-point window that slides up with rep). Medium draws from 50 to `62 + 0.37 × rep` (cap 99), Hard from 48 to `60 + 0.37 × rep`, so reputation only raises the ceiling. Quantiles are skewed low (`q^1.6` Medium, `q^1.75` Hard). On the wheel each segment covers a band of quantiles (`D.wheelOvr`: blue chip 0.65–1, walk-on 0–0.35…).
   - Medium wheel at rep 100: average 66, 9% of recruits 85+ (about a coin flip for one elite recruit a year).
 - **Hard's other costs:** offseason growth ×0.85 (`A.progress(a, rng, mult)`) and positive rep gains ×0.85.
@@ -245,7 +249,7 @@ Project skills in `.claude/skills/` load automatically in this repo:
 
 ## Facilities and the fund (`facilities.js`, `ui/facilities.js`)
 - **State:** `state.funds` (thousands of dollars; new games and migrated saves start at `F.START_FUNDS`, 60), `state.facilities = { trainingRoom, track, spectators, championship }`, and `state.lastPayout = { year, total, lines }`.
-- **Payout:** `F.collect` runs in `S.beginOffseason` and adds `F.payout(entry)`: base 30, `0.4 × rep`, `1.5 ×` rep gained, and per squad conference title 15, regional title 15, national title 40 (or podium 20, or team at nationals 8), 3 per All-American. Capped at `F.PAYOUT_CAP` (180), shown as an "Athletic department limit" line. The recap previews it. Staff salaries stay on the separate staff budget.
+- **Payout:** `F.collect` runs in `S.beginOffseason` and adds `F.payout(entry)`: base 30, `0.4 × rep`, `1.5 ×` rep gained, and per squad conference title 15, regional title 15, national title 40 (or podium 20, or team at nationals 8), 3 per All-American, plus track: 6 per conference distance title, 2 per track All-American, 6 per NCAA event champion. Capped at `F.PAYOUT_CAP` (180), shown as an "Athletic department limit" line. The recap previews it. Staff salaries stay on the separate staff budget.
 - **Upgrades** (`F.ITEMS`, three levels each):
   - Training room 90/160/250: +1.5 fatigue recovered per week per level.
   - Track 80/140/220: VO2 max sessions +5% benefit per level.
@@ -290,6 +294,31 @@ Project skills in `.claude/skills/` load automatically in this repo:
   - The staff's own plans: 0.249 with 90-rated coaches (better than the exact auto plan), 0.267 with 55-rated ones (worse than no staff). That's the intended tradeoff.
   - Re-run it after changing staff numbers.
 
+## Track and field (`track.js`, `ui/track.js`)
+- **What it is:** an indoor and an outdoor season after each cross country season. Distance events only, the ones a cross country team runs on the track (the user asked for track and field; field events and sprints were left out on purpose). Meets and meet names are made up.
+  - Indoor (200 m banked oval): 800, mile, 3000, 5000. Outdoor (400 m): 800, 1500, 3000 m steeplechase (with barriers and a water jump), 5000, 10,000.
+  - Indoor: Dec 6 opener, Jan 24, Feb 7, conference Feb 28, nationals Mar 13. Outdoor: Mar 28, Apr 11 Distance Carnival, Apr 18, conference May 2, last chance May 9, nationals May 23 (`PLAN`). Each meet carries its own `gap` weeks and is preceded by a workout day, using the XC training blocks.
+  - Invitationals host 6–9 schools (last chance 4–6). The conference meet uses your conference and `F.confHostChance`; nationals are hosted by a random school.
+- **State:** `state.track = { season, schedule, cuts, rest, sb }` while on the track (`null` otherwise), `state.trackRecords[sq][ev] = { time, name, year }`, athlete `a.events[season]` (up to `TR.MAX_EVENTS` = 2), `a.tpr[ev]` (track PRs), `a.trackWork` and `a.carry`. History entries get `track[season]` with each squad's meet results, conference and NCAA finish, All-Americans, champions and best marks. Saved result rows are compacted (top 12, 24 at nationals, plus all your runners; flags only when set), which keeps track to about 74 KB of a year-one save.
+- **Ratings and specialties:** each event group (`TR.GROUPS`) blends the seven ratings, from the 800 (SPD 0.4, KCK 0.3) to the 10,000 (END 0.5, DUR 0.2). `TR.specialtyKey` reads the profile, not the blends (linear blends always crowned an extreme): speed index `(SPD+KCK)/2 − (END+DUR)/2` ≥ 7.5 is an 800 runner, ≥ 1.5 a miler, > −7 a 5K runner, else a 10K runner; steeplechaser when HIL ≥ max(SPD, END) + 5 and the index is between −8 and 4. A specialty adds 1.5 to its own group and 0.6 to neighbors (`SPEC_BONUS`). Rival runners split about 149/187/268/214/148 across 800/mile/5K/10K/steeple.
+- **Times:** `mark = ANCHOR[sq][ev] × (1 + 0.0038 × (90 − effective rating))`, anchored on WashU's real TFRRS marks. Effective rating adds form, morale and the XC fatigue penalty, minus the doubling cost. Tactical races (random up to each event's `tactical`) add `tac × ((KCK−72)×0.16 + (IQ−72)×0.06)`, run slower and bunch the field. Steeple falls depend on HIL.
+- **Entries:** everyone healthy and not resting (`state.track.rest`, toggled on the meet preview) runs their events at each meet that offers them. Conference meets take 3 per event per team (`CONF_LIMIT`; the extra runners are listed as left out). Nationals take everyone whose season best is under the NCAA cut, up to two events.
+- **NCAA cuts:** `TR.cutsFor` builds the national list from every rival school's runners racing their top two events and takes the mark at 75% of the national field size (`CUT_DEPTH`), so about three-quarters of a field come from rivals.
+- **Scoring and rep:** conference and NCAA meets score the top eight 10-8-6-5-4-3-2-1 as distance points; the top eight at nationals are All-Americans. Rep: invitationals up to +0.4 (0.15 per event win), conference +1.2 / +0.6 / +0.2 for 1st–3rd and −0.3 in the bottom half, nationals up to +2 (0.25 per All-American, 0.5 per champion). Track rep was cut down after the first version took WashU from 73 to 100 in one spring.
+- **Carryover to cross country:**
+  - Track workout days build ratings at half the XC rate (`T.CARRY.trackXp` 0.5): a track year adds about 1.2 OVR per runner, against about 0.9 for an XC season (it was 1.9 at full rate). Those points persist, so they're the main carryover.
+  - Each track workout's stimulus (plus 0.15 per race) adds to `a.trackWork`; `TR.settleCarry` (start of `S.beginOffseason`) turns it into `a.carry = clamp(trackWork / 12, 0, 1.25)`. Auto-planned teams average about 0.85–0.9.
+  - `T.startSeason` opens XC with `form = 1.8 × carry` and keeps `0.6 + 0.3 × min(1, carry)` of the mileage base, then deletes `a.carry`. A twin sim (60 dynasties each for Brandeis and NYU, carry zeroed in one copy) found the form and base part is close to invisible over an XC season (0.190 vs 0.191 place percentile), because the first workout halves form.
+- **Screens:** `events` (assignment grid per season: fit grade and projected time by difficulty, NCAA cut headers, Auto-assign), `trackmeet` (events and entries, field size, favorite, cut, conference left-outs, rest toggles, Sim rest of season), `trackrace` (an animated oval per event; speed 1/2/4, Space skips, R jumps to results), `trackresults` (event tabs, PR/SB/NCAA/AA/Double/Fell badges, distance points) and `trackrecap` (meet by meet, highlights, carryover, best marks against school records). The hub's Next up block, snapshot, schedule (track table above the XC one) and trophy case (Track All-Americans, NCAA event titles, conference distance titles, records) all follow the track phases. The XC recap's button is "Start indoor track".
+- **Texts:** track meets give PR texts ("in the mile") and count DNFs as bad races.
+- **Checks:** `year.js` (multi-year headless run) — WashU wins its conference on every level and sends several qualifiers and All-Americans; Brandeis and NYU place 2nd–5th with 0–2 qualifiers. Re-run it, the carry twin sim and the auto-plan type tally after changing track numbers.
+
+## Tutorial (`ui/tutorial.js`)
+- **Choosing:** the setup screen asks "Show me how" (default) or "Skip it", saved as `state.tutorial = { on, seen }`. Settings has a Tutorial tips row (turn on or off, Start over).
+- **How it works:** `XC.tutorial.STEPS` holds a few steps per screen (hub, wheel, recruit, roster, training, meet, race, results, texts, staff, facilities, recap, the track screens, graduation, progression). The first time a screen opens, a box (`.tut`, outside `#screen`, so redraws keep it) walks through them with Next / Skip tutorial and highlights the target (`.tut-target`). `seen[key]` marks a screen done.
+- **Old saves:** `XC.track.migrate` gives them `{ on: true, seen: {}, newOnly: true }`, which shows only the steps marked `track` (what's new).
+- **Layout:** fixed bottom-left above the legend; full width at ≤600px; smaller and bottom-right on short screens (≤500px tall).
+
 ## Title-screen "What's new" note
 - `CHANGELOG` at the top of `js/ui/title.js` is newest first. The first entry shows in the title screen's bottom-right corner, or below the menu on narrow or short screens. The next five sit under a "Past updates" `<details>` toggle.
 - With every user-facing release on `main`, add a new entry at the top (date plus one or two plain sentences) and keep the list to six.
@@ -302,16 +331,17 @@ Project skills in `.claude/skills/` load automatically in this repo:
 
 ## Hub menu (`ui/hub.js`, `ui/hub-art.js`)
 - **Layout:** a wall of blocks modeled on the Madden 16 main menu, in the game's own colors. `.hub-track` scrolls sideways and holds `.hub-grid`, a CSS grid laid out with `grid-template-areas`:
+  - A fifth column holds the Track & field block (`events` area, `.hub-tile--events`, an oval with a spinning pack); V opens it.
   - **Desktop:** 4 rows. Next up and the snapshot are tall blocks in the first two columns, so both sit in the first view; the depth chart and schedule are under them. Texts and facilities come next, then the trophy case over two small blocks (staff and settings).
   - **Phones (≤600px):** the same areas, one 84cqi column per view, with taller top rows so Next up's button fits.
-  - **Short screens (≤560px tall):** 2 rows and 6 columns, showing only two Next up facts.
+  - **Short screens (≤560px tall):** 2 rows and 7 columns, showing only two Next up facts.
   - Columns are sized in `cqi` against the track (`container-type: inline-size`). The track fills the height between the header and the legend (`body[data-screen='hub']` is 100dvh, and `main.js` sets `data-screen` on `<body>` for every screen). The menu nav is `display: contents`, so its buttons are grid items.
 - **Scrolling:** a vertical mouse wheel over the track scrolls it sideways until it reaches an end. Touch screens (`pointer: coarse`) snap to columns; desktop doesn't, because snapping fights the wheel. `overscroll-behavior-x: contain`. The edges fade where there's more to see: a mask driven by a scroll-driven animation, or `more-start`/`more-end` classes from an IntersectionObserver on 1px edge markers where `animation-timeline` isn't supported.
 - **Keys:** arrow keys move to the nearest block in that direction from the blocks' on-screen boxes (`spatialMove`, following the `spatial-navigation` guide), then scroll it into view. At an edge the key does nothing instead of wrapping. D and S still open the depth chart and schedule; Enter starts Next up.
 - **Blocks:** each menu block is a button with art on the right (`.art`, faded in from the left by a mask), its title top left and a note bottom left. At rest the art is dimmed and desaturated over a team-color wash; on hover or keyboard focus the block fills with `--team-ink` and the art goes full color.
 - **Art (`XC.hubArt`):** each builder returns `{ el, enter?, leave? }`. `wireArt` calls `enter` on pointerenter or keyboard focus and `leave` once the block is neither hovered nor focused. Animations are CSS on `button.hub-tile:is(:hover, :focus-visible)`, inside `@media (prefers-reduced-motion: no-preference)`, so they restart each time and stay still with reduced motion.
   - Depth chart: a random rostered runner (photo or look), a different one on every hover, named in the note; the photo slowly zooms.
-  - Schedule: a tear-off calendar showing the next meet's date. Each `animationiteration` of the top page advances a day; it resets on leave.
+  - Schedule: a tear-off calendar showing the next meet's date (the track meet during track; January-on meets fall in the next calendar year). Each `animationiteration` of the top page advances a day; it resets on leave.
   - Texts: a phone with the unread count that lights up and buzzes, with bubbles and emoji floating off it. The bubbles come from the inbox's text types (`SNIPPETS`).
   - Facilities: a cartoon team weight room in one-point perspective, modeled on a photo of WashU's: a row of squat racks running to the far wall (team-color uprights with holes, pulleys on top, a banner with the school's short name and initial badge, a weight stack, bumper plates on the side), a white ceiling with LED strips, a duct and a fan, rubber floor tiles, and turf with a sideline, yard lines and the school's letter. It spans the whole block, faded behind the title. On hover it pulses and the fan spins.
   - Trophy case: cups, medals on team ribbons and a plaque that glow, with a shine across the glass.
@@ -413,6 +443,6 @@ No test files are in the repo. Re-create scripts like these in the scratchpad ra
   - Commons rate-limits hard (HTTP 429). Batch API calls 50 titles at a time, and use the `thumburl` renders, which download more reliably than originals.
   - SVGs are the Commons originals. PNGs are about 256–320 px wide renders. `alma` is a PNG because its SVG is 1.2 MB.
   - A logo whose artwork hits the shield's narrowing bottom can be shrunk with `[ext, scale]` in `LOGOS` (Middlebury uses 0.84).
-- Long dynasties can snowball toward 95+ team OVR. The stronger rep decay above 80 is the only brake, and in-season training adds about half an OVR point per season.
+- Long dynasties can snowball toward 95+ team OVR. The stronger rep decay above 80 is the only brake, and in-season training adds about half an OVR point per XC season, plus about 1.2 per track year (at half rate). The diffsim balance numbers above predate track and should be re-run.
 - One workout day stands for each training block. Gap weeks only change recovery.
 - On a phone the workout screen is long (one card per runner). A collapsible runner list is a possible improvement.

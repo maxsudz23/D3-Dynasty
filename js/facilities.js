@@ -103,6 +103,17 @@
       else if (q.national) lines.push([`${who} team at nationals`, 8]);
       if (q.aa.length) lines.push([`${who} All-Americans (${q.aa.length})`, q.aa.length * 3]);
     });
+    // Track and field: conference distance titles, All-Americans, national champions.
+    ['indoor', 'outdoor'].forEach((key) => {
+      const t = entry.track && entry.track[key];
+      if (!t) return;
+      Object.entries(t.squads).forEach(([sq, q]) => {
+        const who = `${XC.season.squadLabel(sq)} ${key}`;
+        if (q.conf === 1) lines.push([`${who} conference distance title`, 6]);
+        if (q.aa.length) lines.push([`${who} All-Americans (${q.aa.length})`, q.aa.length * 2]);
+        if (q.champs.length) lines.push([`${who} national champions (${q.champs.length})`, q.champs.length * 6]);
+      });
+    });
     const sum = lines.reduce((s, [, v]) => s + v, 0);
     if (sum > F.PAYOUT_CAP) lines.push(['Athletic department limit', F.PAYOUT_CAP - sum]);
     return { total: Math.min(sum, F.PAYOUT_CAP), lines };

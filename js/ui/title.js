@@ -15,6 +15,10 @@
   // sentences) and keep the list to six.
   const CHANGELOG = [
     {
+      date: 'Dec 9, 2026',
+      text: 'Track and field is here. After cross country, coach an indoor and an outdoor season from the 800 to the 10,000 and steeplechase: give each runner two events, add new speed workouts for your middle-distance runners, chase NCAA cuts, and carry the spring’s fitness into the fall. New dynasties can also turn on a tutorial.'
+    },
+    {
       date: 'Dec 7, 2026',
       text: 'The LaVern Gibson Championship Course in Terre Haute is now traced from its official maps, hills included. DePauw races there, and so does nationals when it comes to Terre Haute.'
     },
@@ -33,10 +37,6 @@
     {
       date: 'Nov 17, 2026',
       text: 'Dark mode now follows your device unless you pick Light or Dark under Theme in Settings. Screens fade into each other, and clicking outside a confirm box cancels it.'
-    },
-    {
-      date: 'Nov 17, 2026',
-      text: 'New dynasties now pick a difficulty. Medium and Hard hide more numbers and make great recruits harder to land, and add scouting: recruits email you their PRs, your staff scouts them, and you host official visits.'
     }
   ];
 
@@ -129,7 +129,8 @@
     query: '',
     region: '',
     difficulty: 'easy',
-    recruitMode: 'wheel'
+    recruitMode: 'wheel',
+    tutorial: true
   };
 
   function regionCenter(region) {
@@ -197,6 +198,17 @@
 
       const difficulty = this.difficultyPicker();
 
+      // New players can take the tutorial or skip it.
+      const tutorial = h('fieldset', { class: 'segmented' },
+        h('legend', null, 'Tutorial'),
+        h('div', { class: 'segmented__options' },
+          [[true, 'Show me how'], [false, 'Skip it']].map(([value, label]) => {
+            const input = h('input', { type: 'radio', name: 'tutorial', value: String(value), checked: form.tutorial === value });
+            input.addEventListener('change', () => { form.tutorial = value; XC.audio.nav(); this.updatePreview(); });
+            return h('label', { class: 'segmented__option' }, input, h('span', null, label));
+          })));
+      const tutorialHint = h('p', { class: 'field__hint' }, 'Tips pop up the first time you open each screen. You can turn them off any time in Settings.');
+
       const search = h('input', {
         class: 'input', type: 'search', placeholder: 'Search by school, mascot or conference',
         value: form.query, 'aria-label': 'Search schools'
@@ -233,7 +245,9 @@
               h('label', { class: 'field__label', for: 'coach-name' }, 'Coach name'),
               nameInput),
             program,
-            difficulty)),
+            difficulty,
+            tutorial,
+            tutorialHint)),
           ui.panel('Choose your program', h('div', { class: 'stack' },
             h('div', { class: 'finder-tools' }, search, region, nearMe),
             this.geoStatus,
@@ -441,6 +455,7 @@
           h('dt', null, 'Region'), h('dd', null, shown.region),
           h('dt', null, 'Coaching'), h('dd', null, label),
           h('dt', null, 'Difficulty'), h('dd', null, `${XC.difficulty.LEVELS[form.difficulty].label}${XC.difficulty.LEVELS[form.difficulty].modes.includes('scout') && (form.recruitMode === 'scout' || form.difficulty === 'hard') ? ', scouting' : ', wheel'}`),
+          h('dt', null, 'Tutorial'), h('dd', null, form.tutorial ? 'On' : 'Off'),
           h('dt', null, 'Roster'), h('dd', null, '12 returning runners')) : h('p', { class: 'muted' }, 'Choose a school from the list or build your own. The whole game takes on its colors.'),
         this.error,
         h('div', { class: 'actions' }, ui.button('Start dynasty', () => this.start(), { variant: 'primary', size: 'big', key: 'Enter' }))));
@@ -471,7 +486,8 @@
       programs.forEach((sq, i) => { people[sq] = results[i].people; });
       XC.state = XC.season.newGame({
         coachName: name, school: Object.assign({}, school), programs, people,
-        difficulty: form.difficulty, recruitMode: XC.difficulty.LEVELS[form.difficulty].modes.includes(form.recruitMode) ? form.recruitMode : XC.difficulty.LEVELS[form.difficulty].modes[0]
+        difficulty: form.difficulty, recruitMode: XC.difficulty.LEVELS[form.difficulty].modes.includes(form.recruitMode) ? form.recruitMode : XC.difficulty.LEVELS[form.difficulty].modes[0],
+        tutorial: form.tutorial
       });
       XC.activeSquad = programs[0];
       XC.save();

@@ -161,6 +161,7 @@
       const badges = [
         h('span', { class: 'badge badge--hi' }, racing ? `Racing, slot ${lineup.findIndex((x) => x.id === a.id) + 1}` : 'Reserve'),
         h('span', { class: 'badge badge--line' }, A.ARCHETYPE_LABEL[a.archetype] || 'All-rounder'),
+        h('span', { class: `badge spec spec--${XC.track.specialtyKey(a)}` }, `Track: ${XC.track.specialty(a).label}`),
         a.transfer ? h('span', { class: 'badge badge--line' }, 'Transfer') : null,
         a.injury > 0 ? h('span', { class: 'badge badge--warn' }, ui.injuryText(state, a)) : null,
         condition && (a.fatigue || 0) >= 40 ? h('span', { class: 'badge badge--warn' }, XC.training.fatigueLabel(a.fatigue)) : null
@@ -178,7 +179,10 @@
             h('span', null, 'Races ', h('b', null, String(a.career.races))),
             condition ? h('span', null, 'Fatigue ', h('b', null, `${Math.round(a.fatigue || 0)} (${XC.training.fatigueLabel(a.fatigue || 0).toLowerCase()})`)) : null,
             condition ? h('span', null, 'Form ', h('b', null, U.signed(a.form || 0, 1))) : null,
-            condition ? h('span', null, 'Morale ', h('b', null, XC.texts.moraleLabel(a.morale || 0))) : null),
+            condition ? h('span', null, 'Morale ', h('b', null, XC.texts.moraleLabel(a.morale || 0))) : null,
+            // Track PRs, best event first.
+            ...Object.keys(XC.track.EVENTS).filter((ev) => a.tpr && a.tpr[ev]).map((ev) => h('span', null,
+              `${XC.track.SEASONS[XC.track.EVENTS[ev].season].short} ${XC.track.EVENTS[ev].short} `, h('b', null, XC.track.fmt(a.tpr[ev]))))),
           h('div', { class: 'player-card__badges' }, badges,
             // Generated runners' looks can be changed; real athletes keep their photos.
             a.real ? null : ui.button('Edit look', () => XC.go('look', { id: a.id, back: this.params }), { variant: 'ghost', size: 'small', attrs: { 'data-nav': '' } }))),

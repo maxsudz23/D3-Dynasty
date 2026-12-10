@@ -47,8 +47,17 @@
   // rank on the team. Varsity only for bad races; PRs count in JV too.
   function lastMeetFacts(state, sq) {
     const facts = {};
-    const meet = state.meetIndex > 0 ? state.schedule[state.meetIndex - 1] : null;
+    const meet = state.meetIndex > 0 ? T().scheduleOf(state)[state.meetIndex - 1] : null;
     if (!meet || !meet.done) return facts;
+    // Track meets: a PR in any event, and a DNF counts as a bad race.
+    if (meet.sport === 'track') {
+      const res = meet.results[sq];
+      Object.entries((res && res.events) || {}).forEach(([ev, race]) => race.rows.filter((r) => r.isUser).forEach((r) => {
+        if (r.dnf) facts[r.athleteId] = Object.assign(facts[r.athleteId] || {}, { bad: true, dnf: true });
+        else if (r.pr) facts[r.athleteId] = Object.assign(facts[r.athleteId] || {}, { pr: r.time, event: XC.track.EVENTS[ev].noun });
+      }));
+      return facts;
+    }
     const add = (summary) => {
       if (!summary) return;
       summary.individuals.filter((r) => r.isUser && r.pr).forEach((r) => {
@@ -259,7 +268,7 @@
   // A new block: morale drifts back, last block's texts go, new ones arrive.
   X.roll = function (state, rng = Math.random) {
     state.inbox = [];
-    if (state.phase !== 'season') return state.inbox;
+    if (!T().inSeason(state)) return state.inbox;
     state.programs.forEach((sq) => {
       const roster = state.squads[sq].roster;
       roster.forEach((a) => { a.morale = U.round(X.moraleOf(a) * X.MORALE_KEEP, 2); });
@@ -297,7 +306,7 @@
       const n = Math.max(0, Math.min(X.MAX_PER_SQUAD - items.length, 1 + (rng() < 0.55 ? 1 : 0) + (rng() < 0.2 ? 1 : 0)));
       draw(cands, n, rng).forEach(({ a, id }) => {
         const extra = {};
-        if (id === 'pr') extra.vars = { time: U.formatTime(facts[a.id].pr) };
+        if (id === 'pr') extra.vars = { time: facts[a.id].event ? `${XC.track.fmt(facts[a.id].pr)} in the ${facts[a.id].event}` : U.formatTime(facts[a.id].pr) };
         if (id === 'request') {
           extra.workout = askedWorkout(state, sq, a, 1.3);
           extra.vars = { workout: U.lowerFirst(T().describe(extra.workout)) };

@@ -33,7 +33,8 @@
   ui.meetsOutText = (state, a) => {
     const n = XC.season.meetsOut(state, a);
     if (!n) return 'back by race day';
-    const left = state.phase === 'season' ? XC.training.GAP_WEEKS.length - state.meetIndex : XC.training.GAP_WEEKS.length;
+    const T = XC.training;
+    const left = T.inSeason(state) ? T.blockList(state).length - state.meetIndex : T.GAP_WEEKS.length;
     if (n >= left) return 'out for the season';
     return n === 1 ? 'misses the next meet' : `misses ${n} meets`;
   };
@@ -377,6 +378,14 @@
         const watching = ['race', 'results'].includes(XC.currentScreen()) && XC.live.meetIndex !== undefined;
         return `meet ${(watching ? XC.live.meetIndex : state.meetIndex) + 1} of 6`;
       }
+      case 'indoor':
+      case 'outdoor': {
+        const n = state.track ? state.track.schedule.length : 0;
+        const watching = ['trackrace', 'trackresults'].includes(XC.currentScreen()) && XC.live.track;
+        const i = Math.min(n, (watching ? XC.live.track.meetIndex : state.meetIndex) + 1);
+        return `${state.phase} meet ${i} of ${n}`;
+      }
+      case 'trackrecap': return `${state.track ? state.track.season : 'track'} recap`;
       default: return 'offseason';
     }
   }

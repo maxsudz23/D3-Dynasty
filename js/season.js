@@ -198,9 +198,10 @@
   // miss at the injury's current length.
   S.meetsOut = function (state, a) {
     if (!(a.injury > 0)) return 0;
-    const G = XC.training.GAP_WEEKS;
-    let t = XC.training.weeksUntilMeet(state);
-    const from = state.phase === 'season' ? state.meetIndex : 0;
+    const T = XC.training;
+    const G = T.inSeason(state) ? T.blockList(state) : T.GAP_WEEKS;
+    let t = T.weeksUntilMeet(state);
+    const from = T.inSeason(state) ? state.meetIndex : 0;
     let n = 0;
     for (let m = from; m < G.length; m++) {
       if (m > from) t += G[m];
@@ -225,7 +226,7 @@
   // plus a recruiting class; everyone else gets the standard limit.
   S.rosterCap = (state, sq) => Math.max(S.ROSTER_CAP, (state.rosterCap && state.rosterCap[sq]) || 0);
 
-  S.newGame = function ({ coachName, school, programs, people, difficulty = 'easy', recruitMode = 'wheel' }) {
+  S.newGame = function ({ coachName, school, programs, people, difficulty = 'easy', recruitMode = 'wheel', tutorial = false }) {
     const state = {
       version: 1,
       coach: { name: coachName },
@@ -248,7 +249,11 @@
       injuryUnits: 'weeks',
       difficulty: XC.difficulty.LEVELS[difficulty] ? difficulty : 'easy',
       recruitMode,
-      homeCourse: S.newHomeCourse(Math.random, school)
+      homeCourse: S.newHomeCourse(Math.random, school),
+      // Tutorial tips (ui/tutorial.js): on, and which screens' tips are done.
+      tutorial: { on: !!tutorial, seen: {} },
+      track: null,
+      trackRecords: {}
     };
     programs.forEach((sq) => {
       const real = XC.rosters && XC.rosters.forSchool(school.id, sq);
@@ -452,6 +457,10 @@
   };
 
   S.currentMeet = (state) => (state.phase === 'season' ? state.schedule[state.meetIndex] : null);
+  // The meet up next in any season: cross country or track.
+  S.nextMeet = (state) => XC.training.meetNow(state);
+  S.inSeason = (state) => XC.training.inSeason(state);
+  S.isTrack = (state) => XC.training.isTrack(state);
 
   /* ---------- JV races ---------- */
 
@@ -853,6 +862,8 @@
   /* ---------- Offseason ---------- */
 
   S.beginOffseason = function (state) {
+    // The spring's track work becomes next fall's head start.
+    if (XC.track) XC.track.settleCarry(state);
     const report = { year: S.yearOf(state.season), graduates: {}, progression: {} };
     state.programs.forEach((sq) => {
       const squad = state.squads[sq];
@@ -860,7 +871,8 @@
       squad.roster = squad.roster.filter((a) => a.year < 4);
       report.graduates[sq] = grads.map((a) => ({
         id: a.id, name: A.fullName(a), first: a.first, last: a.last, num: a.num, ovr: a.ovr, pot: a.pot,
-        hometown: a.hometown, photo: a.photo, look: a.look, real: a.real, pr: a.pr, career: a.career, transfer: a.transfer
+        hometown: a.hometown, photo: a.photo, look: a.look, real: a.real, pr: a.pr, career: a.career, transfer: a.transfer,
+        tpr: a.tpr || null
       }));
       report.progression[sq] = squad.roster
         .map((a) => {
@@ -1063,8 +1075,10 @@
       }));
       state.injuryUnits = 'weeks';
     }
-    if (state.phase === 'season' && (!state.training || state.training.meetIndex !== state.meetIndex)) XC.training.openBlock(state);
-    if (state.phase !== 'season' && state.training === undefined) state.training = null;
+    // Track and field (saved since the track update).
+    if (XC.track) XC.track.migrate(state);
+    if (S.inSeason(state) && (!state.training || state.training.meetIndex !== state.meetIndex)) XC.training.openBlock(state);
+    if (!S.inSeason(state) && state.training === undefined) state.training = null;
     return state;
   };
 

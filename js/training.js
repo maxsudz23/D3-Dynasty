@@ -27,6 +27,24 @@
   T.GAP_WEEKS = [3, 2, 2, 4, 2, 1];
   T.gapWeeks = (meetIndex) => T.GAP_WEEKS[U.clamp(meetIndex, 0, T.GAP_WEEKS.length - 1)];
 
+  /* ---------- Which season is on ----------
+     Cross country is phase 'season' (state.schedule). Indoor and outdoor
+     track are phases 'indoor' and 'outdoor', with their meets in
+     state.track.schedule; each track meet carries its own gap in weeks.
+     state.meetIndex points into whichever schedule is active. */
+  T.SEASON_PHASES = ['season', 'indoor', 'outdoor'];
+  T.inSeason = (state) => !!state && T.SEASON_PHASES.includes(state.phase);
+  T.isTrack = (state) => !!state && (state.phase === 'indoor' || state.phase === 'outdoor');
+  T.scheduleOf = (state) => (T.isTrack(state) ? (state.track && state.track.schedule) || [] : state.schedule || []);
+  T.meetNow = (state) => (T.inSeason(state) ? T.scheduleOf(state)[state.meetIndex] || null : null);
+  // Weeks in a block: a track meet's own gap, else the cross country calendar.
+  T.blockWeeks = function (state, meetIndex = state.meetIndex) {
+    const meet = T.scheduleOf(state)[meetIndex];
+    return meet && typeof meet.gap === 'number' ? meet.gap : T.gapWeeks(meetIndex);
+  };
+  // Every block's weeks in the active schedule, meet by meet.
+  T.blockList = (state) => T.scheduleOf(state).map((m, i) => (typeof m.gap === 'number' ? m.gap : T.gapWeeks(i)));
+
   /* ---------- Workout catalog ---------- */
 
   T.TYPES = {
@@ -141,11 +159,56 @@
         moderate: { label: 'Moderate', i: 0.82, tte: 40 },
         aggressive: { label: 'Aggressive', i: 0.95, tte: 20 }
       }
+    },
+    // Middle-distance work for the 800, 1500 and mile. Short reps with long
+    // recoveries: full rest buys back more of the limit than in VO2 work
+    // (restFloor), so 8 x 300 at 800 pace is hard but finishable.
+    speed: {
+      label: 'Speed / race pace',
+      short: 'Speed',
+      note: 'Fast reps at 1500, 800 or 400 pace with long recoveries. Sharpens speed and the kick for the 800, 1500 and mile.',
+      stats: { spd: 0.45, kck: 0.35, mnt: 0.1, iq: 0.1 },
+      load: 1.1,
+      restFloor: 0.2,
+      formats: {
+        reps: {
+          label: 'Race-pace reps', continuous: false,
+          reps: { min: 4, max: 16, def: 8 },
+          work: { min: 200, max: 600, step: 100, unit: 'm', label: 'Rep distance', def: 400 },
+          rest: { min: 60, max: 300, step: 15, label: 'Recovery', def: 120 }
+        },
+        lactate: {
+          label: 'Lactate tolerance', continuous: false, loadMult: 1.4,
+          stats: { kck: 0.35, spd: 0.25, mnt: 0.4 },
+          reps: { min: 2, max: 6, def: 3 },
+          work: { min: 300, max: 800, step: 100, unit: 'm', label: 'Rep distance', def: 600 },
+          rest: { min: 180, max: 600, step: 30, label: 'Full recovery', def: 420 }
+        },
+        ladder: {
+          label: 'Broken 800s (short-rest 400s)', continuous: false, loadMult: 1.15,
+          stats: { spd: 0.35, kck: 0.3, mnt: 0.2, iq: 0.15 },
+          reps: { min: 4, max: 12, def: 6 },
+          work: { min: 200, max: 400, step: 100, unit: 'm', label: 'Rep distance', def: 400 },
+          rest: { min: 30, max: 120, step: 15, label: 'Rest', def: 45 }
+        },
+        flys: {
+          label: 'Flys and strides', continuous: false, loadMult: 0.7, tteMult: 5,
+          stats: { spd: 0.6, kck: 0.4 },
+          reps: { min: 4, max: 12, def: 8 },
+          work: { min: 60, max: 200, step: 20, unit: 'm', label: 'Fly', def: 120 },
+          rest: { min: 60, max: 240, step: 15, label: 'Walk back', def: 120 }
+        }
+      },
+      intensities: {
+        p1500: { label: '1500 pace', i: 1.3, pace: 1.17, tte: 4 },
+        p800: { label: '800 pace', i: 1.42, pace: 1.27, tte: 1.8 },
+        p400: { label: '400 pace', i: 1.55, pace: 1.4, tte: 0.75 }
+      }
     }
   };
 
   T.TYPE_KEYS = Object.keys(T.TYPES);
-  T.MAIN_STAT = { threshold: 'end', vo2: 'spd', hills: 'hil', fartlek: 'kck' };
+  T.MAIN_STAT = { threshold: 'end', vo2: 'spd', hills: 'hil', fartlek: 'kck', speed: 'kck' };
 
   const firstKey = (obj) => Object.keys(obj)[0];
 
@@ -228,12 +291,13 @@
     const fmt = spec.formats[w.format];
     const work = T.workMinutes(w, a, sq);
     const repMin = work / (w.reps || 1);
-    let tte = spec.intensities[w.intensity].tte * (0.8 + a.stats.end / 250);
+    let tte = spec.intensities[w.intensity].tte * (0.8 + a.stats.end / 250) * (fmt.tteMult || 1);
     if (fmt.progressive) tte *= 0.85;
     let density = 1;
     if (fmt.rest) {
       const ratio = w.rest / 60 / (repMin || 1);
-      density = fmt.continuous ? 0.55 + 0.45 / (1 + 1.5 * ratio) : 0.4 + 0.6 / (1 + 2 * ratio);
+      const floor = typeof spec.restFloor === 'number' ? spec.restFloor : 0.4;
+      density = fmt.continuous ? 0.55 + 0.45 / (1 + 1.5 * ratio) : floor + (1 - floor) / (1 + 2 * ratio);
     }
     const fraction = (work / tte) * density;
     return { fraction, rep: repMin / tte, mult: strainMult(fraction) };
@@ -332,7 +396,7 @@
   // Fatigue shed per week. A better training room speeds it up.
   T.recoveryPerWeek = (state, a) => 9 + a.stats.dur * 0.07 + facility(state, 'trainingRoom') * 1.5;
   // A better track makes interval sessions count for more.
-  const trackBonus = (state, w) => (w.type === 'vo2' ? 1 + facility(state, 'track') * 0.05 : 1);
+  const trackBonus = (state, w) => (w.type === 'vo2' || w.type === 'speed' ? 1 + facility(state, 'track') * 0.05 : 1);
   // Everything that scales a session's benefit beyond the dose itself.
   T.sessionBonus = (state, w) => trackBonus(state, w) * staffBonus(state, w);
 
@@ -397,7 +461,7 @@
   T.autoMileage = function (state, a) {
     // Durable runners recover faster, so they can carry a bit more.
     let share = U.clamp(0.79 + (a.stats.dur - 70) * 0.003, 0.7, 0.86);
-    if (T.gapWeeks(state.meetIndex) <= 1) share *= 0.75;
+    if (T.blockWeeks(state) <= 1) share *= 0.75;
     share *= 1 - Math.max(0, T.fatigueOf(a) - 35) / 120;
     // Build up gradually rather than jumping.
     const target = Math.min(T.trainedCapacity(a) * share, T.baseOf(a) * M.ramp + 5);
@@ -415,7 +479,7 @@
 
   // Net fatigue shed per week: recovery minus what the mileage costs.
   T.weeklyRecovery = (state, a, miles) => T.recoveryPerWeek(state, a) - T.mileageFatigue(state, a, miles);
-  const halfBlock = (state, a, miles) => (T.weeklyRecovery(state, a, miles) * T.gapWeeks(state.meetIndex)) / 2;
+  const halfBlock = (state, a, miles) => (T.weeklyRecovery(state, a, miles) * T.blockWeeks(state)) / 2;
 
   // Base building per week as a share of standard: nothing below the
   // floor, diminishing returns above, and tired legs absorb less.
@@ -441,7 +505,7 @@
   // A block of weekly mileage: base-building XP and overuse risk.
   function mileageBlock(state, a, fatigue, rng) {
     const out = { miles: T.milesFor(state, a), gains: [], injury: null };
-    const weeks = T.gapWeeks(state.meetIndex);
+    const weeks = T.blockWeeks(state);
     const nextBase = T.condition(a, out.miles, weeks);
     out.form = mileageForm(a, out.miles);
     if (a.injury > 0) {
@@ -511,7 +575,7 @@
     const day = T.dayFatigue(state, a);
     const half = halfBlock(state, a);
     const miles = T.milesFor(state, a);
-    const mileRisk = a.injury > 0 ? 0 : 1 - (1 - T.mileageRisk(a, miles, day)) ** T.gapWeeks(state.meetIndex);
+    const mileRisk = a.injury > 0 ? 0 : 1 - (1 - T.mileageRisk(a, miles, day)) ** T.blockWeeks(state);
     const race = (after) => U.clamp(after - half, 0, 100);
     if (!res.workout) {
       const after = Math.max(0, day - 10);
@@ -548,8 +612,8 @@
 
   // The dose a coach should aim for this block.
   T.targetDose = function (state, fatigue) {
-    const meet = state.schedule[state.meetIndex];
-    const gap = T.gapWeeks(state.meetIndex);
+    const meet = T.meetNow(state);
+    const gap = T.blockWeeks(state);
     let target = 1.08;
     if (gap <= 1) target = 0.5;
     else if (meet && meet.type !== 'invite' && gap <= 2) target = 0.92;
@@ -558,8 +622,8 @@
   };
 
   T.blockAdvice = function (state) {
-    const meet = state.schedule[state.meetIndex];
-    const gap = T.gapWeeks(state.meetIndex);
+    const meet = T.meetNow(state);
+    const gap = T.blockWeeks(state);
     if (!meet) return '';
     if (gap <= 1) return 'One week out. Taper: keep it short and sharp so legs are fresh on race day.';
     if (meet.type !== 'invite' && gap <= 2) return 'Championship season. Train, but leave something in the tank.';
@@ -569,16 +633,29 @@
 
   // favor: workout types the person suggesting leans toward (the staff's
   // specialties), each given a bump in the score.
+  // Share of these runners whose events this track season are mostly the
+  // 800, 1500 and mile (0 in cross country).
+  const midShare = (state, members) => (T.isTrack(state) && XC.track && members.length
+    ? members.filter((a) => XC.track.isMiddle(state, a)).length / members.length
+    : 0);
+
   function pickType(state, members, rng, quality, favor = []) {
-    const meet = state.schedule[state.meetIndex];
-    const gap = T.gapWeeks(state.meetIndex);
-    const climb = meet ? XC.course.layoutFor(meet.course).climbPerKm : 6;
-    const score = { threshold: 1, vo2: 1, hills: 0.9, fartlek: 0.8 };
-    if (climb >= 9) score.hills += 1.6;
+    const meet = T.meetNow(state);
+    const gap = T.blockWeeks(state);
+    const track = T.isTrack(state);
+    const climb = meet && meet.course ? XC.course.layoutFor(meet.course).climbPerKm : 6;
+    const score = { threshold: 1, vo2: 1, hills: 0.9, fartlek: 0.8, speed: 0.15 };
+    if (track) {
+      // On the track: no hills to train for, and the middle-distance crew
+      // needs race-pace speed.
+      score.hills -= 0.7;
+      score.vo2 += 0.5;
+      score.speed = 0.5 + 1.8 * midShare(state, members);
+    } else if (climb >= 9) score.hills += 1.6;
     else if (climb >= 4.5) { score.hills += 0.5; score.threshold += 0.5; }
     else score.vo2 += 1.1;
-    if (meet && meet.course.type === 'mud') score.threshold += 0.8;
-    if (gap <= 1) { score.fartlek += 2; score.vo2 += 0.4; score.threshold -= 0.5; score.hills -= 1.2; }
+    if (meet && meet.course && meet.course.type === 'mud') score.threshold += 0.8;
+    if (gap <= 1) { score.fartlek += 2; score.vo2 += 0.4; score.threshold -= 0.5; score.hills -= 1.2; score.speed += track ? 0.8 : 0; }
     if (state.meetIndex <= 1) score.threshold += 0.8;
     T.TYPE_KEYS.forEach((t) => {
       const stat = T.MAIN_STAT[t];
@@ -593,11 +670,16 @@
   }
 
   function shapeFor(type, state, fatigue, rng) {
-    const meet = state.schedule[state.meetIndex];
-    const gap = T.gapWeeks(state.meetIndex);
-    const climb = meet ? XC.course.layoutFor(meet.course).climbPerKm : 6;
+    const meet = T.meetNow(state);
+    const gap = T.blockWeeks(state);
+    const climb = meet && meet.course ? XC.course.layoutFor(meet.course).climbPerKm : 6;
     const taper = gap <= 1;
     switch (type) {
+      case 'speed':
+        if (taper || fatigue > 45) return T.make('speed', 'flys', 'p400');
+        if (rng() < 0.45) return T.make('speed', 'reps', 'p1500', { work: 400, rest: 90 });
+        if (rng() < 0.5) return T.make('speed', 'reps', 'p800', { work: 300, rest: 180 });
+        return rng() < 0.5 ? T.make('speed', 'lactate', 'p800') : T.make('speed', 'ladder', 'p1500');
       case 'threshold':
         if (taper) return T.make('threshold', 'cruise', 'threshold', { work: 5, rest: 60 });
         if (fatigue > 40) return T.make('threshold', 'continuous', 'steady');
@@ -725,7 +807,7 @@
 
   /* ---------- Season hooks ---------- */
 
-  T.pending = (state) => state.phase === 'season' && state.training && state.training.meetIndex === state.meetIndex && !state.training.done;
+  T.pending = (state) => T.inSeason(state) && state.training && state.training.meetIndex === state.meetIndex && !state.training.done;
 
   // heal: true when the calendar really moves into a new block (after a
   // meet, or the season opening): half the block passes before workout
@@ -761,13 +843,21 @@
 
   // Fresh legs to start a season. Summer running keeps most of last
   // season's conditioning but settles it back toward the usual share.
+  // Track carryover (a.carry, 0..1.25, set when outdoor track ends from the
+  // spring's workouts and races): runners who trained through track open
+  // the cross country season sharper and keep more of their base.
+  // Track workout days build ratings at half the cross country rate (trackXp):
+  // 11 workouts a spring would otherwise add about 1.9 OVR a year.
+  T.CARRY = { form: 1.8, base: 0.3, trackXp: 0.5 };
   T.startSeason = function (state) {
     state.programs.forEach((sq) => {
       state.squads[sq].roster.forEach((a) => {
+        const carry = U.clamp(a.carry || 0, 0, 1.25);
         a.fatigue = U.randInt(5, 20);
-        a.form = 0;
+        a.form = U.round(T.CARRY.form * carry, 2);
         const usual = T.mileageCapacity(a) * M.standard;
-        a.base = U.round(usual + (T.baseOf(a) - usual) * 0.6, 1);
+        a.base = U.round(usual + (T.baseOf(a) - usual) * (0.6 + T.CARRY.base * Math.min(1, carry)), 1);
+        delete a.carry;
       });
     });
     T.openBlock(state, { heal: true });
@@ -793,9 +883,9 @@
   // Weeks from now until the current meet. During a block, "now" is
   // workout day until the workout runs, then race day.
   T.weeksUntilMeet = function (state) {
-    const G = T.gapWeeks(state.meetIndex);
+    const G = T.blockWeeks(state);
     if (state.phase === 'preseason') return T.GAP_WEEKS[0];
-    if (state.phase !== 'season') return 0;
+    if (!T.inSeason(state)) return 0;
     const tr = state.training;
     if (!tr || tr.meetIndex !== state.meetIndex) return G;
     return tr.healedTo === 'meet' ? 0 : tr.healedTo === 'workout' ? G / 2 : G;
@@ -806,7 +896,7 @@
   T.heal = function (state, to) {
     const tr = state.training;
     if (!tr) return;
-    const G = T.gapWeeks(state.meetIndex);
+    const G = T.blockWeeks(state);
     const done = tr.healedTo === 'meet' ? G : tr.healedTo === 'workout' ? G / 2 : 0;
     const weeks = (to === 'meet' ? G : G / 2) - done;
     if (weeks <= 0) return;
@@ -889,9 +979,11 @@
             row.dnf = { done: U.round(att.done, 3), at: T.stopPoint(w, att.done) };
             row.note = `${T.stopText(w, att.done)}: couldn’t hold the pace any longer.`;
           }
-          row.gains = gainStats(a, w, stim);
+          row.gains = gainStats(a, w, T.isTrack(state) ? stim * T.CARRY.trackXp : stim);
           a.form = U.clamp(0.5 * T.formOf(a) + 1.4 * stim - 0.35 - (dnf ? dnf.form : 0), -3, 4.5);
           a.lastWorkout = w.type;
+          // Track season work carries into next fall (see T.startSeason).
+          if (T.isTrack(state)) a.trackWork = U.round((a.trackWork || 0) + stim, 3);
           if (rng() < workoutRisk(x, day, a) * staffRisk(state) * (dnf ? dnf.risk : 1)) {
             const { what, weeks } = T.rollInjury(rng);
             a.injury = Math.max(a.injury, weeks);
@@ -923,7 +1015,7 @@
   T.restBlock = function (state, rng = Math.random) {
     state.programs.forEach((sq) => {
       state.squads[sq].roster.forEach((a) => {
-        const full = T.weeklyRecovery(state, a) * T.gapWeeks(state.meetIndex);
+        const full = T.weeklyRecovery(state, a) * T.blockWeeks(state);
         const base = mileageBlock(state, a, T.dayFatigue(state, a), rng);
         a.fatigue = U.round(U.clamp(T.fatigueOf(a) - full - 10, 0, 100), 1);
         a.form = U.clamp(0.5 * T.formOf(a) - 0.35 + base.form, -3, 4.5);

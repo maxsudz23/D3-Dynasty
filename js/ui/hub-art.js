@@ -50,11 +50,15 @@
   /* ---------- Schedule: a tear-off calendar ---------- */
 
   function nextMeetDate(state) {
-    const meets = state.schedule;
+    // On the track the calendar follows the indoor or outdoor schedule; those
+    // meets from January on fall in the next calendar year.
+    const track = XC.training.isTrack(state);
+    const meets = XC.training.scheduleOf(state);
     const m = meets[Math.min(state.meetIndex || 0, meets.length - 1)] || meets[0];
     const [mon, day] = String(m ? m.date : 'Sep 6').split(' ');
     const month = Math.max(0, MONTH_SHORT.indexOf(mon));
-    return new Date(XC.season.yearOf(state.season), month, Number(day) || 1);
+    const year = XC.season.yearOf(state.season) + (track && month < 7 ? 1 : 0);
+    return new Date(year, month, Number(day) || 1);
   }
 
   function schedule(state) {
@@ -370,5 +374,31 @@
     return { el: art('settings', svg) };
   }
 
-  XC.hubArt = { roster, schedule, staff, facilities, texts, trophies, settings };
+  /* ---------- Track & field: an oval with runners going round ---------- */
+
+  // Drawn as circles in a group squashed into an oval; the runners' group
+  // turns while the block is hovered, so they lap the track.
+  function track() {
+    const lanes = [58, 63, 68, 73].map((r) => s('circle', { r, class: 'oval__lane' }));
+    const dot = (angle, r, cls) => {
+      const a = (angle * Math.PI) / 180;
+      return s('circle', { cx: U.round(Math.cos(a) * r, 2), cy: U.round(Math.sin(a) * r, 2), r: 4.6, class: `oval__runner ${cls}` });
+    };
+    const svg = s('svg', { viewBox: '0 0 200 120', class: 'oval', preserveAspectRatio: 'xMaxYMid meet' },
+      s('g', { transform: 'translate(118 64) scale(1 0.5)' },
+        s('circle', { r: 78, class: 'oval__track' }),
+        s('circle', { r: 53, class: 'oval__infield' }),
+        lanes,
+        s('rect', { x: -2, y: 53, width: 4, height: 25, class: 'oval__finish' }),
+        s('g', { class: 'oval__pack' },
+          s('circle', { r: 78, class: 'oval__spin' }),
+          dot(70, 60.5, 'oval__runner--team'),
+          dot(82, 65.5, 'oval__runner--rival'),
+          dot(95, 60.5, 'oval__runner--rival'),
+          dot(108, 65.5, 'oval__runner--team'),
+          dot(126, 60.5, 'oval__runner--rival'))));
+    return { el: art('track', svg) };
+  }
+
+  XC.hubArt = { roster, schedule, staff, facilities, texts, trophies, settings, track };
 })(window.XC = window.XC || {});

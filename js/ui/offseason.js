@@ -69,7 +69,8 @@
       if (q.regional === 1) highlights.push(['good', 'Regional champions.']);
       if (q.mvp && q.mvp.pr) highlights.push(['', `Fastest on the team: ${q.mvp.name}, ${U.formatTime(q.mvp.pr)}.`]);
       highlights.push(['', `Next recruiting class: ${win.min}–${win.max} OVR after the offseason reputation dip.`]);
-      highlights.push(['good', `The athletic department adds $${XC.facilities.payout(entry).total}k to the facilities fund.`]);
+      highlights.push(['good', `The athletic department's payout comes after outdoor track: $${XC.facilities.payout(entry).total}k so far, more for track titles and All-Americans.`]);
+      highlights.push(['', 'Next up: indoor track. Assign events to every runner, then race through March.']);
 
       root.appendChild(h('div', { class: 'stack' },
         hero,
@@ -82,14 +83,16 @@
                 h('span', null, `Finished at ${Math.round(entry.repEnd)}`)))),
             ui.panel('Highlights', h('ul', { class: 'notes' }, highlights.map(([k, t]) => h('li', { class: k ? `note--${k}` : '' }, t)))))),
         h('div', { class: 'actions actions--end' },
-          ui.button('Continue to graduation', () => this.next(), { variant: 'primary', size: 'big', key: 'Enter', attrs: { 'data-autofocus': '' } }))));
+          ui.button('Start indoor track', () => this.next(), { variant: 'primary', size: 'big', key: 'Enter', attrs: { 'data-autofocus': '' } }))));
     },
 
+    // On to indoor track; graduation comes after outdoor.
     next() {
-      S.beginOffseason(XC.state);
+      if (XC.state.phase !== 'recap') return;
+      XC.track.start(XC.state, 'indoor');
       XC.save();
       XC.audio.select();
-      XC.go('graduation');
+      XC.go('events', { back: 'hub' });
     },
 
     onSquadChange() {

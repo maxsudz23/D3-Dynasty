@@ -14,6 +14,11 @@
            staff can still suggest); a tougher recruit pool, and slower
            offseason growth and reputation gains.
 
+   Track and field: easy shows each runner's projected mark and fit in
+   every event and can auto-assign events; medium shows A-D fit grades and
+   can auto-assign; hard shows only each runner's specialty, has no
+   auto-assign, and doubling in two events at a meet costs more.
+
    Saves from before difficulties are Easy, which is how they played.
    Pure: no DOM. */
 (function (XC) {
@@ -25,20 +30,23 @@
   D.LEVELS = {
     easy: {
       label: 'Easy',
-      blurb: 'Auto-plan workouts with dose percentages, see every runner’s fatigue and morale, and recruit on the wheel. Better reputation, better recruits.',
+      blurb: 'Auto-plan workouts with dose percentages, see every runner’s fatigue and morale, and recruit on the wheel. On the track, see every runner’s projected time in each event. Better reputation, better recruits.',
       dosePct: true, condition: true, autoPlan: true, ovrInEmails: true,
+      eventFit: 'marks', autoEvents: true, double: 1.5,
       modes: ['wheel'], skew: 1, progress: 1, rep: 1
     },
     medium: {
       label: 'Medium',
-      blurb: 'Auto plans without dose percentages. Reputation widens the recruit pool instead of lifting it, so a great class is never a sure thing. Recruit on the wheel or by scouting.',
+      blurb: 'Auto plans without dose percentages. Reputation widens the recruit pool instead of lifting it, so a great class is never a sure thing. Recruit on the wheel or by scouting. On the track, see A–D event fit grades.',
       dosePct: false, condition: true, autoPlan: true, ovrInEmails: true,
+      eventFit: 'grades', autoEvents: true, double: 1.5,
       modes: ['wheel', 'scout'], skew: 1.6, progress: 1, rep: 1
     },
     hard: {
       label: 'Hard',
-      blurb: 'Plan every workout yourself, with no fatigue or morale numbers: your runners will tell you when they’re cooked. Scout recruits from their emails and PRs alone. Slower growth.',
+      blurb: 'Plan every workout yourself, with no fatigue or morale numbers: your runners will tell you when they’re cooked. Scout recruits from their emails and PRs alone. On the track, only specialties, and doubling costs more. Slower growth.',
       dosePct: false, condition: false, autoPlan: false, ovrInEmails: false,
+      eventFit: 'none', autoEvents: false, double: 2.5,
       modes: ['scout'], skew: 1.75, progress: 0.85, rep: 0.85
     }
   };
@@ -46,8 +54,14 @@
 
   D.key = (state) => (state && D.LEVELS[state.difficulty] ? state.difficulty : 'easy');
   D.of = (state) => D.LEVELS[D.key(state)];
-  // dosePct, condition (fatigue/form/morale/injury risk), autoPlan, ovrInEmails.
+  // dosePct, condition (fatigue/form/morale/injury risk), autoPlan,
+  // ovrInEmails, autoEvents (track auto-assign).
   D.shows = (state, what) => !!D.of(state)[what];
+  // Track event fit: 'marks' (projected times and fit grades, easy),
+  // 'grades' (A-D fit per event, medium) or 'none' (specialty only, hard).
+  D.eventFit = (state) => D.of(state).eventFit;
+  // Rating points a runner loses in their second race of a track meet.
+  D.doubleCost = (state) => D.of(state).double;
 
   // 'wheel' or 'scout'. Hard is always scouting; easy is always the wheel.
   D.recruitMode = (state) => {

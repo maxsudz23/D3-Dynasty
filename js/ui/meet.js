@@ -43,6 +43,8 @@
     render(root) {
       const state = XC.state;
       if (!state) return XC.go('title');
+      // Track seasons have their own preview.
+      if (S.isTrack(state)) return XC.go('trackmeet');
       const meet = S.currentMeet(state);
       if (!meet) return XC.go('hub');
       this.root = root;
