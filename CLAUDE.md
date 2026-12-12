@@ -331,7 +331,7 @@ Project skills in `.claude/skills/` load automatically in this repo:
 
 ## Hub menu (`ui/hub.js`, `ui/hub-art.js`)
 - **Layout:** a wall of blocks modeled on the Madden 16 main menu, in the game's own colors. `.hub-track` scrolls sideways and holds `.hub-grid`, a CSS grid laid out with `grid-template-areas`:
-  - A fifth column holds the Track & field block (`events` area, `.hub-tile--events`, an oval with a spinning pack); V opens it.
+  - A fifth column holds the Track & field block (`events` area, `.hub-tile--events`, a stadium-shaped 400 m oval, slightly tilted, whose pack laps the lane in JS while hovered and stays still with reduced motion); V opens it.
   - **Desktop:** 4 rows. Next up and the snapshot are tall blocks in the first two columns, so both sit in the first view; the depth chart and schedule are under them. Texts and facilities come next, then the trophy case over two small blocks (staff and settings).
   - **Phones (≤600px):** the same areas, one 84cqi column per view, with taller top rows so Next up's button fits.
   - **Short screens (≤560px tall):** 2 rows and 7 columns, showing only two Next up facts.

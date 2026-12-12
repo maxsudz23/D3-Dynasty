@@ -378,26 +378,88 @@
 
   // Drawn as circles in a group squashed into an oval; the runners' group
   // turns while the block is hovered, so they lap the track.
+  /* ---------- Track & field: a 400 m oval ----------
+     A stadium shape like a real track: two straights joined by two
+     half-circle bends (a 400 m track's straights run about 84 m against a
+     36.5 m bend radius, so the outside edge is about twice as long as it
+     is wide), seen from a little above, so it's flattened a bit. Runners lap it counterclockwise while the block is hovered
+     or focused, placed along the lane in JS (a rotation only works on a
+     circle). */
+
+  const OVAL = { cx: 100, cy: 60, half: 40, tilt: 0.8 };
+
+  // The stadium outline at bend radius r, counterclockwise from the near
+  // straight's left end (y is flattened by the tilt group around it).
+  function stadium(r) {
+    const H = OVAL.half;
+    return `M ${-H} ${r} H ${H} A ${r} ${r} 0 0 0 ${H} ${-r} H ${-H} A ${r} ${r} 0 0 0 ${-H} ${r} Z`;
+  }
+
+  // A point d units along the lane at bend radius r, on screen.
+  function lanePoint(d, r) {
+    const H = OVAL.half;
+    const lap = 4 * H + 2 * Math.PI * r;
+    let p = ((d % lap) + lap) % lap;
+    let x;
+    let y;
+    if (p < 2 * H) { x = -H + p; y = r; } else {
+      p -= 2 * H;
+      if (p < Math.PI * r) { x = H + r * Math.sin(p / r); y = r * Math.cos(p / r); } else {
+        p -= Math.PI * r;
+        if (p < 2 * H) { x = H - p; y = -r; } else {
+          p -= 2 * H;
+          x = -H - r * Math.sin(p / r); y = -r * Math.cos(p / r);
+        }
+      }
+    }
+    return [U.round(OVAL.cx + x, 2), U.round(OVAL.cy + y * OVAL.tilt, 2)];
+  }
+
   function track() {
-    const lanes = [58, 63, 68, 73].map((r) => s('circle', { r, class: 'oval__lane' }));
-    const dot = (angle, r, cls) => {
-      const a = (angle * Math.PI) / 180;
-      return s('circle', { cx: U.round(Math.cos(a) * r, 2), cy: U.round(Math.sin(a) * r, 2), r: 4.6, class: `oval__runner ${cls}` });
-    };
+    const H = OVAL.half;
+    const lanes = [29.5, 32.5, 35.5, 38.5].map((r) => s('path', { d: stadium(r), class: 'oval__lane' }));
+    // A pack: [distance behind the leader, lane radius, team or rival].
+    const PACK = [[0, 31, 'rival'], [7, 34, 'team'], [13, 31, 'team'], [20, 34, 'rival'], [26, 31, 'rival']];
+    const START = 2 * H - 14; // the leader coming down the home straight
+    const runners = PACK.map(([, , who]) => s('circle', { r: 3.4, class: `oval__runner oval__runner--${who}` }));
+    const place = (lead) => PACK.forEach(([back, r], i) => {
+      const [x, y] = lanePoint(lead - back, r);
+      runners[i].setAttribute('cx', x);
+      runners[i].setAttribute('cy', y);
+    });
+    place(START);
     const svg = s('svg', { viewBox: '0 0 200 120', class: 'oval', preserveAspectRatio: 'xMaxYMid meet' },
-      s('g', { transform: 'translate(118 64) scale(1 0.5)' },
-        s('circle', { r: 78, class: 'oval__track' }),
-        s('circle', { r: 53, class: 'oval__infield' }),
+      s('g', { transform: `translate(${OVAL.cx} ${OVAL.cy}) scale(1 ${OVAL.tilt})` },
+        s('path', { d: stadium(41), class: 'oval__track' }),
+        s('path', { d: stadium(27), class: 'oval__infield' }),
         lanes,
-        s('rect', { x: -2, y: 53, width: 4, height: 25, class: 'oval__finish' }),
-        s('g', { class: 'oval__pack' },
-          s('circle', { r: 78, class: 'oval__spin' }),
-          dot(70, 60.5, 'oval__runner--team'),
-          dot(82, 65.5, 'oval__runner--rival'),
-          dot(95, 60.5, 'oval__runner--rival'),
-          dot(108, 65.5, 'oval__runner--team'),
-          dot(126, 60.5, 'oval__runner--rival'))));
-    return { el: art('track', svg) };
+        // The finish line at the end of the home straight.
+        s('rect', { x: H - 6, y: 27, width: 2.6, height: 14, class: 'oval__finish' })),
+      s('g', { class: 'oval__pack' }, runners));
+
+    // One lap (about 360 units) every 3.6 s while hovered.
+    let frame = 0;
+    let lead = START;
+    let last = 0;
+    const step = (now) => {
+      if (!svg.isConnected) { frame = 0; return; }
+      if (last) lead += (now - last) * 0.1;
+      last = now;
+      place(lead);
+      frame = requestAnimationFrame(step);
+    };
+    return {
+      el: art('track', svg),
+      enter() {
+        if (frame || U.prefersReducedMotion()) return;
+        last = 0;
+        frame = requestAnimationFrame(step);
+      },
+      leave() {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    };
   }
 
   XC.hubArt = { roster, schedule, staff, facilities, texts, trophies, settings, track };

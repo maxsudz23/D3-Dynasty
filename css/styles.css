@@ -2257,9 +2257,6 @@ button.hub-tile:is(:hover, :focus-visible) :is(.case__cup, .case__medal) {
     animation: hub-spin 4.2s linear infinite reverse;
   }
 
-  button.hub-tile:is(:hover, :focus-visible) .oval__pack {
-    animation: hub-spin 3.2s linear infinite reverse;
-  }
 }
 
 @keyframes hub-shot-in {
@@ -4826,17 +4823,11 @@ button.hub-tile:is(:hover, :focus-visible) :is(.case__cup, .case__medal) {
 
 .oval__track { fill: #B5513B; }
 .oval__infield { fill: #6F9A55; }
-.oval__lane { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 1; }
+.oval__lane { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.9; vector-effect: non-scaling-stroke; }
 .oval__finish { fill: #FFFFFF; }
-.oval__spin { fill: none; }
 .oval__runner { stroke: rgba(0, 0, 0, 0.45); stroke-width: 1; }
 .oval__runner--team { fill: var(--team-hi); }
 .oval__runner--rival { fill: #F2F4F7; }
-
-.oval__pack {
-  transform-box: fill-box;
-  transform-origin: center;
-}
 
 /* Event assignments. */
 .ev-table th {
