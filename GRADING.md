@@ -1,5 +1,7 @@
 # D3 Dynasty: Grader's Guide
 
+> **A note on how this was made:** I've been vibe coding this with Claude since I submitted Website #2 on 11/11/2026. All the ideas are my own.
+
 **Live site:** https://maxsudz23.github.io/D3-Dynasty/
 
 D3 Dynasty is a coaching and career game for NCAA Division III cross country and distance track. You coach one of 143 real D3 programs (or one you design) through recruiting, workouts, races, nationals and the offseason, or you play one runner from signing day to graduation. Everything runs in the browser from plain HTML, CSS and JavaScript, with no build step and no login.
