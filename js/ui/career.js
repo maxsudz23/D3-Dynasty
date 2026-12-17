@@ -843,12 +843,23 @@
       this.root = root;
       this.meet = meet;
       this.draw();
+      if (meet.sport !== 'track' && !meet.weather) this.loadWeather(meet);
+    },
+
+    // Live race-day weather from Open-Meteo (simulated if it can't be reached).
+    async loadWeather(meet) {
+      const w = await XC.api.fetchWeather(meet.host.lat, meet.host.lon, meet.month, meet.id);
+      if (!XC.state || meet.weather || meet.done) return;
+      meet.weather = w;
+      XC.save();
+      if (XC.currentScreen() === 'careerrace' && this.meet === meet && this.weatherBody) ui.drawWeather(this.weatherBody, meet);
     },
 
     draw() {
       const state = XC.state;
       const meet = this.meet;
       U.clear(this.root);
+      this.weatherBody = null;
       const pending = T.pending(state);
       const hero = h('section', { class: 'meet-hero on-dark' },
         h('p', { class: 'meet-hero__type' }, meet.sport === 'track' ? `${TR.SEASONS[meet.season].label} · ${TR.MEET_TYPES[meet.type] || ''}` : S.MEET_TYPES[meet.type]),
@@ -865,6 +876,8 @@
 
     xcBody(state, meet) {
       const c = state.career;
+      this.weatherBody = h('div', { class: 'stack', 'aria-live': 'polite' });
+      ui.drawWeather(this.weatherBody, meet);
       const a = CR.you(state);
       const status = CR.xcStatus(state);
       const st = CR.standing(state);
@@ -892,7 +905,8 @@
             h('p', { class: 'muted' }, `Fatigue ${Math.round(a.fatigue || 0)} · Form ${U.signed(a.form || 0, 1)} · Ritual: ${c.profile.ritual.toLowerCase()}`),
             rival && racing ? h('p', { class: 'muted' }, `${A.fullName(rival)} (rival, ${rival.ovr} OVR) ${st.lineup.includes(rival) === (status.kind === 'varsity') ? 'is in your race' : 'is in the other race'}. Head to head: ${c.h2h.w}–${c.h2h.l}.`) : null)),
           ui.panel('Course', h('div', { class: 'stack' }, ui.courseMap(meet.course, [c.sq]),
-            h('p', { class: 'muted' }, `${R.COURSES[meet.course.type].label}. ${R.DIST[c.sq].label}, ${U.round(layout.climbPerKm, 1)} m of climbing per km. ${R.COURSES[meet.course.type].note}`)))),
+            h('p', { class: 'muted' }, `${R.COURSES[meet.course.type].label}. ${R.DIST[c.sq].label}, ${U.round(layout.climbPerKm, 1)} m of climbing per km. ${R.COURSES[meet.course.type].note}`))),
+          ui.panel('Weather', this.weatherBody, { aside: meet.host.short })),
         h('div', { class: 'stack' },
           ui.panel('Plan', plans, { aside: tip ? `Coach: ${R.PLANS[tip.plan].label}` : 'Ask the coach on your phone' }),
           ui.panel('Top seven', team, { aside: S.hasJV(meet) ? 'Everyone else runs JV' : 'Championship lineup' })));

@@ -10,3 +10,4 @@ wrangler.jsonc
 scripts/
 proto/
 .claude/
+.nojekyll

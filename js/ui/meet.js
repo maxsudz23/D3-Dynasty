@@ -21,6 +21,29 @@
     return notes;
   }
 
+  // Race-day weather for a cross country meet, from Open-Meteo when it
+  // answered or simulated for the date. Shared with career mode's race day.
+  ui.drawWeather = function (body, meet) {
+    const w = meet.weather;
+    U.clear(body);
+    if (!w) {
+      body.appendChild(h('p', { class: 'muted' }, `Checking conditions at ${meet.host.short}…`));
+      return;
+    }
+    body.appendChild(h('div', { class: 'weather' },
+      h('p', { class: 'weather__temp' }, `${XC.api.toF(w.tempC)}°`),
+      h('dl', { class: 'info-list' },
+        h('dt', null, 'Sky'), h('dd', null, w.label),
+        h('dt', null, 'Wind'), h('dd', null, `${XC.api.toMph(w.windKph)} mph`),
+        h('dt', null, 'Rain'), h('dd', null, `${U.round(w.precipMm, 1)} mm`),
+        h('dt', null, 'Footing'), h('dd', null, w.ground)),
+      h('p', { class: `weather__source${w.live ? '' : ' weather__source--warn'}` },
+        w.live
+          ? `Live conditions at ${meet.host.short} from Open-Meteo.`
+          : 'Live weather is unavailable, so these conditions are simulated for the date.')));
+    body.appendChild(h('ul', { class: 'notes' }, weatherNotes(w).map((n) => h('li', null, n))));
+  };
+
   // Who runs the JV race: healthy runners outside the top seven.
   function jvNote(state, meet, sq) {
     const jv = S.jvRunners(state, sq);
@@ -115,25 +138,7 @@
     },
 
     drawWeather() {
-      const body = this.weatherBody;
-      const w = this.meet.weather;
-      U.clear(body);
-      if (!w) {
-        body.appendChild(h('p', { class: 'muted' }, `Checking conditions at ${this.meet.host.short}…`));
-        return;
-      }
-      body.appendChild(h('div', { class: 'weather' },
-        h('p', { class: 'weather__temp' }, `${XC.api.toF(w.tempC)}°`),
-        h('dl', { class: 'info-list' },
-          h('dt', null, 'Sky'), h('dd', null, w.label),
-          h('dt', null, 'Wind'), h('dd', null, `${XC.api.toMph(w.windKph)} mph`),
-          h('dt', null, 'Rain'), h('dd', null, `${U.round(w.precipMm, 1)} mm`),
-          h('dt', null, 'Footing'), h('dd', null, w.ground)),
-        h('p', { class: `weather__source${w.live ? '' : ' weather__source--warn'}` },
-          w.live
-            ? `Live conditions at ${this.meet.host.short} from Open-Meteo.`
-            : 'Live weather is unavailable, so these conditions are simulated for the date.')));
-      body.appendChild(h('ul', { class: 'notes' }, weatherNotes(w).map((n) => h('li', null, n))));
+      ui.drawWeather(this.weatherBody, this.meet);
     },
 
     drawSquad() {
