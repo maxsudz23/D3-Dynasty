@@ -338,6 +338,11 @@
       this.meet = state.schedule[params.meetIndex];
       if (!this.meet || !this.meet.done) return XC.go('hub');
       this.view = 'varsity';
+      // In career mode, open on the race your runner ran.
+      if (XC.career && XC.career.isCareer(state)) {
+        const jv = this.meet.jv && this.meet.jv[XC.activeSquad];
+        if (jv && jv.individuals.some((r) => r.athleteId === state.career.id)) this.view = 'jv';
+      }
       this.draw();
       if (params.fresh) this.celebrate();
     },
@@ -425,7 +430,7 @@
       const indivTable = h('div', { class: 'table-wrap' }, h('table', { class: 'grid' },
         h('caption', { class: 'visually-hidden' }, 'Individual results'),
         h('thead', null, h('tr', null, ['Pl', 'Runner', 'Team', 'Time', ''].map((c, i) => h('th', { scope: 'col', class: i === 1 ? 'cell-name' : i === 2 ? 'cell-left' : '' }, c)))),
-        h('tbody', null, indiv.map((r) => h('tr', { class: r.isUser ? 'is-user' : '' },
+        h('tbody', null, indiv.map((r) => h('tr', { class: r.isUser ? `is-user${XC.career && XC.career.isCareer(state) && r.athleteId === state.career.id ? ' is-you' : ''}` : '' },
           h('td', null, String(r.place)),
           h('td', { class: 'cell-name' }, r.name),
           h('td', { class: 'cell-left cell-team' }, teamById[r.teamId] ? ui.teamMark(teamById[r.teamId]) : null, r.short),

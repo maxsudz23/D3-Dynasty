@@ -192,7 +192,8 @@
 
   // Can this runner race the current meet? Injuries are in weeks, so a
   // runner hurt now may still be healed by race day.
-  S.raceReady = (state, a) => !(a.injury > 0) || a.injury <= XC.training.weeksUntilMeet(state) + 1e-9;
+  // Career mode can bench a runner for a meet (academic ineligibility).
+  S.raceReady = (state, a) => !a.benched && (!(a.injury > 0) || a.injury <= XC.training.weeksUntilMeet(state) + 1e-9);
 
   // How many meets in a row, starting with the current one, a runner will
   // miss at the injury's current length.
@@ -1079,6 +1080,7 @@
     if (XC.track) XC.track.migrate(state);
     if (S.inSeason(state) && (!state.training || state.training.meetIndex !== state.meetIndex)) XC.training.openBlock(state);
     if (!S.inSeason(state) && state.training === undefined) state.training = null;
+    if (XC.career) XC.career.migrate(state);
     return state;
   };
 

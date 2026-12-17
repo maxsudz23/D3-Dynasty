@@ -543,8 +543,19 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(text, x + 5 * k, y + 8 * k);
       };
+      // Career mode: you get a gold ring and a label the whole race.
+      const me = user.find((u) => u.e.runner && u.e.runner.you);
+      if (me) {
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(me.x, me.y, 10 * k, 0, Math.PI * 2);
+        ctx.strokeStyle = '#F5C542';
+        ctx.lineWidth = 3 * k;
+        ctx.stroke();
+        label(me, me.done ? `You: ${U.formatTime(me.e.time)}` : 'You', '#F5C542');
+      }
       if (this.phase !== 'marks') {
-        const front = user.filter((u) => !u.done).sort((a, b) => b.p - a.p)[0];
+        const front = user.filter((u) => !u.done && !(u.e.runner && u.e.runner.you)).sort((a, b) => b.p - a.p)[0];
         if (front && (!leader || front.e !== leader.e)) label(front, A.shortName(front.e.runner), school.primary);
         if (leader && leaderP < 1) label(leader, `Leader: ${A.shortName(leader.e.runner)}`, '#1A2431');
       }
@@ -562,7 +573,7 @@
         // Lineup order, not the simulated finish order.
         const mine = this.teams.user ? this.teams.user.runners : [];
         if (!mine.length) this.userList.appendChild(h('li', null, h('span'), h('span', null, 'No runners in this race'), h('span')));
-        mine.forEach((a) => this.userList.appendChild(h('li', null,
+        mine.forEach((a) => this.userList.appendChild(h('li', { class: a.you ? 'is-you' : '' },
           h('span', { class: 'pos' }, '—'), h('span', null, A.shortName(a), this.planTag(a)), h('span'))));
         return;
       }
@@ -588,7 +599,7 @@
       }
       mine.forEach((o) => {
         const status = o.e.dnf && o.p >= o.e.dnfAt ? 'DNF' : o.done ? U.formatTime(o.e.time) : this.phase === 'marks' ? '' : `${Math.round(o.p * 100)}%`;
-        this.userList.appendChild(h('li', null,
+        this.userList.appendChild(h('li', { class: o.e.runner.you ? 'is-you' : '' },
           h('span', { class: 'pos' }, o.e.dnf && o.p >= o.e.dnfAt ? '—' : String(o.pos)),
           h('span', null, A.shortName(o.e.runner), this.planTag(o.e.runner)),
           h('span', null, status)));

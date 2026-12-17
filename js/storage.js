@@ -57,6 +57,23 @@
     }
   };
 
+  // Career mode (js/career.js) keeps its own slot, so a career and a
+  // dynasty can both be saved.
+  const CAREER_KEY = 'd3dynasty.career.v1';
+  S.loadCareer = () => {
+    const data = read(CAREER_KEY);
+    return data && data.version === 1 && data.mode === 'career' && data.career ? data : null;
+  };
+  S.saveCareer = (state) => write(CAREER_KEY, state);
+  S.clearCareer = () => {
+    if (!S.available) return;
+    try {
+      window.localStorage.removeItem(CAREER_KEY);
+    } catch (err) {
+      /* nothing to clear */
+    }
+  };
+
   S.SETTINGS_KEY = SETTINGS_KEY;
   S.THEMES = ['system', 'light', 'dark'];
   // theme: 'system' follows the device; 'light' or 'dark' pins it. Settings

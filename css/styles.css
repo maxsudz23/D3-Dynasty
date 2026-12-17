@@ -5095,3 +5095,998 @@ button.hub-tile:is(:hover, :focus-visible) :is(.case__cup, .case__medal) {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   Career mode (js/ui/career.js): one runner, four years.
+   ========================================================================== */
+
+/* ---------- Radio cards (signing, workout effort, race plan, summer) ---------- */
+
+.choice-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  accent-color: var(--team-primary);
+}
+
+.choice-cards--three {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+
+.choice-cards--five {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+}
+
+.choice-cards__legend {
+  grid-column: 1 / -1;
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+/* The panel title already names the group. */
+.choice-cards--quiet .choice-cards__legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.choice-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 12px 14px;
+  border: 2px solid rgb(var(--ink-rgb) / 0.16);
+  border-left-width: 6px;
+  background: rgb(var(--paper) / 0.75);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.choice-card:hover {
+  border-color: rgb(var(--ink-rgb) / 0.4);
+}
+
+.choice-card:has(.choice-card__input:checked) {
+  border-color: var(--team-primary);
+  background: color-mix(in srgb, var(--team-hi) 16%, rgb(var(--paper)));
+}
+
+.choice-card:has(.choice-card__input:focus-visible) {
+  outline: 3px solid var(--text-strong);
+  outline-offset: 2px;
+}
+
+.choice-card.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.choice-card__input {
+  width: 20px;
+  height: 20px;
+  margin: 3px 0 0;
+}
+
+.choice-card__body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.choice-card__title {
+  font-size: var(--step-1);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text-strong);
+}
+
+.choice-card__note {
+  font-size: var(--step--1);
+  color: var(--text-muted);
+}
+
+.choice-card__facts {
+  margin-top: 2px;
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--team-text);
+}
+
+.choice-card__facts.is-bad {
+  color: var(--bad-text);
+}
+
+/* ---------- Signing ---------- */
+
+.career-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 14px 18px;
+  align-items: start;
+}
+
+.input--short {
+  max-width: 120px;
+}
+
+.career-setup .school-list {
+  max-height: 340px;
+}
+
+/* ---------- Title screen ---------- */
+
+.title-career {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 2px solid rgb(var(--ink-rgb) / 0.14);
+}
+
+.title-career__label {
+  font-size: var(--step--1);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--team-text);
+}
+
+/* ---------- Hub ---------- */
+
+.career-hub {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(260px, 340px);
+  gap: 20px;
+  align-items: start;
+}
+
+.career-id {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 0 0 16px;
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--ink) 0%, #23344A 100%);
+  color: #FFFFFF;
+}
+
+.career-id__top {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 16px 16px 0;
+}
+
+/* Team stripes behind the portrait. */
+.career-id__top::before {
+  content: '';
+  position: absolute;
+  inset: 0 -20px 30% -20px;
+  background:
+    linear-gradient(105deg, transparent 0 58%, var(--team-accent) 58% 62%, transparent 62%),
+    var(--team-primary);
+  transform: skewY(-4deg);
+  transform-origin: top left;
+}
+
+.career-id__art {
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+}
+
+.career-id__art .portrait {
+  width: min(220px, 60vw);
+  height: auto;
+  aspect-ratio: 1;
+  border: 4px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.35);
+}
+
+.career-id__who {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.career-id__num {
+  font-size: var(--step-1);
+  font-weight: 800;
+  font-style: italic;
+  color: var(--team-hi-on-dark);
+}
+
+.career-id__name {
+  font-size: var(--step-3);
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.career-id__meta {
+  color: #C9D3DD;
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.career-id__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.career-id__badges .badge {
+  white-space: normal;
+}
+
+.career-id__ovr {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+}
+
+.career-id__ovr-num {
+  font-size: var(--step-5);
+  font-weight: 800;
+  font-style: italic;
+  line-height: 0.9;
+}
+
+.career-id__ovr-label {
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--on-dark-dim);
+}
+
+.career-id__pot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--on-dark-dim);
+}
+
+.cstats {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+}
+
+.cstat {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 30px;
+  gap: 10px;
+  align-items: center;
+  font-weight: 700;
+}
+
+.cstat__label {
+  color: var(--on-dark-dim);
+  font-size: var(--step--1);
+}
+
+.cstat__value {
+  text-align: right;
+}
+
+.meter--stat {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.career-id__cond {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: center;
+  margin: 0;
+  padding: 10px 16px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: var(--step--1);
+}
+
+.career-id__cond dt {
+  color: var(--on-dark-dim);
+  font-weight: 700;
+}
+
+.career-id__cond dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  font-weight: 700;
+}
+
+.career-id__cond dd > span:only-child {
+  grid-column: 1 / -1;
+}
+
+.career-next {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 22px 24px;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--on-dark);
+  container-type: inline-size;
+}
+
+.career-next::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 30%;
+  background:
+    linear-gradient(105deg, var(--ink) 0 18%, transparent 18%),
+    linear-gradient(105deg, transparent 0 24%, var(--team-accent) 24% 28%, var(--team-primary) 28%);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.career-next > * {
+  position: relative;
+}
+
+.career-next .hub-next__headline {
+  max-width: 72%;
+  font-size: clamp(1.8rem, 1rem + 4cqi, 3rem);
+}
+
+.career-next .hub-next__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: 72%;
+  color: #C9D3DD;
+  font-weight: 600;
+}
+
+.career-goal {
+  display: grid;
+  gap: 2px;
+  max-width: 72%;
+  padding: 10px 12px;
+  border-left: 4px solid var(--team-hi-on-dark);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.career-goal--pick {
+  max-width: none;
+}
+
+.career-goal__kicker {
+  font-size: var(--step--1);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--team-hi-on-dark);
+}
+
+.career-goal__text {
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.career-goal__status {
+  font-size: var(--step--1);
+  color: var(--on-dark-dim);
+  font-weight: 700;
+}
+
+.career-goal__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.career-goal__chips .reply-chip {
+  max-width: none;
+  text-align: left;
+}
+
+.career-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+}
+
+.career-meter {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: rgb(var(--paper) / 0.8);
+  border-top: 4px solid var(--team-primary);
+}
+
+.career-meter__label {
+  font-size: var(--step--1);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.career-meter__value {
+  font-size: var(--step-3);
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  color: var(--text-strong);
+}
+
+.career-meter__note {
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.career-meter--warn {
+  border-top-color: var(--bad);
+}
+
+.career-meter--warn .career-meter__note {
+  color: var(--bad-text);
+}
+
+.career-menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+
+.career-tile {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-height: 84px;
+  padding: 14px 16px;
+  border: 0;
+  border-left: 6px solid var(--team-primary);
+  background: var(--ink-2);
+  color: #FFFFFF;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.career-tile:hover,
+.career-tile:focus-visible {
+  background: var(--team-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .career-tile:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.career-tile__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--step-1);
+  font-weight: 800;
+  font-style: italic;
+}
+
+.career-tile__badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--bad);
+  color: #FFFFFF;
+  font-size: var(--step--1);
+  font-style: normal;
+}
+
+.career-tile__note {
+  color: #C9D3DD;
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.career-tile .keycap {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.story {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story__item {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0 6px 12px;
+  border-left: 3px solid rgb(var(--ink-rgb) / 0.2);
+}
+
+.story__item--good,
+.story__item--award {
+  border-left-color: var(--good);
+}
+
+.story__item--award {
+  background: color-mix(in srgb, var(--team-hi) 14%, transparent);
+}
+
+.story__item--bad {
+  border-left-color: var(--bad);
+}
+
+.story__item--race {
+  border-left-color: var(--team-primary);
+}
+
+.story__when {
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--text-faint);
+}
+
+.story__text {
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+/* ---------- Phone ---------- */
+
+.career-phone {
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+}
+
+.phone--coach {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.coach-convo__wrap {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 22px 22px 0 0;
+  background: var(--paper-2);
+}
+
+.coach-convo {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coach-convo__ask {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 14px;
+  border-radius: 0 0 22px 22px;
+  background: var(--paper-2);
+  border-top: 1px solid rgb(var(--ink-rgb) / 0.1);
+}
+
+.coach-convo__ask .thread__replies {
+  justify-items: stretch;
+}
+
+.coach-convo__ask .reply-chip {
+  max-width: none;
+}
+
+.thread__emoji {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--fog-deep);
+  font-size: 1.6rem;
+}
+
+.bubble--body {
+  font-style: italic;
+  border: 2px dashed rgb(var(--ink-rgb) / 0.25);
+}
+
+/* ---------- Workout and race day ---------- */
+
+.career-workout,
+.career-team,
+.career-profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.career-workout > .actions,
+.career-workout > .panel:only-child {
+  grid-column: 1 / -1;
+}
+
+.career-workout__title {
+  font-size: var(--step-2);
+  font-weight: 800;
+  font-style: italic;
+  color: var(--text-strong);
+}
+
+.career-miles {
+  accent-color: var(--team-primary);
+}
+
+.career-miles__auto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.career-miles__auto input {
+  width: 20px;
+  height: 20px;
+}
+
+.career-miles__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.career-miles__range {
+  width: 100%;
+  min-height: 32px;
+}
+
+.career-miles__range:disabled {
+  opacity: 0.45;
+}
+
+.career-miles__value {
+  min-width: 7ch;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.career-race {
+  display: grid;
+  gap: 20px;
+}
+
+.career-race__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.career-status {
+  display: inline-block;
+  justify-self: start;
+  padding: 4px 12px;
+  background: var(--ink-2);
+  color: #FFFFFF;
+  font-size: var(--step-1);
+  font-weight: 800;
+  font-style: italic;
+}
+
+.career-status--varsity {
+  background: var(--team-hi);
+  color: var(--team-on-hi);
+}
+
+.career-status--injured,
+.career-status--bench {
+  background: var(--bad);
+}
+
+.career-lineup {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.6em;
+  font-weight: 600;
+}
+
+.career-lineup li {
+  padding: 4px 8px;
+}
+
+.career-lineup li > span:first-child {
+  margin-right: 10px;
+}
+
+/* Your row anywhere in a table or list. */
+.career-lineup li.is-you,
+.grid tr.is-you td {
+  background: color-mix(in srgb, #F5C542 40%, transparent);
+  font-weight: 800;
+}
+
+.grid tr.is-you td:first-child {
+  box-shadow: inset 5px 0 0 #F5C542;
+}
+
+.live-list .is-you {
+  background: #F5C542;
+  color: #17202B;
+}
+
+/* ---------- Team, profile, summer, finale ---------- */
+
+.career-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.career-team {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.career-team .career-name-cell span,
+.career-team .cell-notes {
+  white-space: normal;
+}
+
+.career-profile .select,
+.career-form-grid .select,
+.career-form-grid .input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.career-form-grid .input--short {
+  max-width: 120px;
+}
+
+.career-name-cell .portrait {
+  width: 32px;
+  height: 32px;
+}
+
+.career-rival {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  align-items: center;
+  text-align: center;
+}
+
+.career-rival__side {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.career-rival__side .portrait {
+  width: 96px;
+  height: 96px;
+}
+
+.career-rival__ovr {
+  font-size: var(--step-2);
+  font-weight: 800;
+  font-style: italic;
+}
+
+.career-rival__num {
+  font-size: var(--step-4);
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  color: var(--team-text);
+}
+
+.career-profile .career-id {
+  padding-bottom: 0;
+}
+
+.career-profile .career-id__art .portrait {
+  width: 132px;
+}
+
+.career-events {
+  display: grid;
+  gap: 8px;
+}
+
+.career-events__label {
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.career-events__chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+}
+
+.event-chip {
+  display: grid;
+  gap: 2px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 2px solid rgb(var(--ink-rgb) / 0.2);
+  background: rgb(var(--paper) / 0.8);
+  color: var(--text-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.event-chip[aria-pressed='true'] {
+  border-color: var(--team-primary);
+  background: var(--team-primary);
+  color: var(--team-on-primary);
+}
+
+.event-chip__name {
+  font-weight: 800;
+}
+
+.event-chip__meta {
+  font-size: var(--step--1);
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.career-summer {
+  display: grid;
+  gap: 20px;
+}
+
+.career-finale {
+  display: grid;
+  gap: 20px;
+}
+
+.career-finale__hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  padding: 24px;
+  overflow: hidden;
+  background:
+    linear-gradient(105deg, transparent 0 70%, var(--team-accent) 70% 73%, var(--team-primary) 73%),
+    var(--ink);
+  color: #FFFFFF;
+}
+
+.career-finale__hero .portrait {
+  border: 4px solid rgba(255, 255, 255, 0.9);
+}
+
+.career-finale__name {
+  font-size: var(--step-4);
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+}
+
+.career-finale__title {
+  font-family: var(--font-script);
+  font-size: var(--step-3);
+  color: var(--team-hi-on-dark);
+}
+
+/* ---------- Career responsive ---------- */
+
+@media (max-width: 1200px) {
+  .career-hub {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  }
+
+  .career-hub__side {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .career-hub,
+  .career-workout,
+  .career-team,
+  .career-profile,
+  .career-race__grid,
+  .career-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .career-next .hub-next__headline,
+  .career-next .hub-next__facts,
+  .career-goal {
+    max-width: none;
+  }
+
+  .career-next::before {
+    width: 18%;
+  }
+
+  .career-finale__hero {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .career-finale__hero .portrait {
+    width: 132px;
+    height: 132px;
+  }
+}
+
+@media (max-width: 600px) {
+  .career-miles__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .career-miles__row .field__label {
+    grid-column: 1 / -1;
+  }
+
+  .career-rival__side .portrait {
+    width: 64px;
+    height: 64px;
+  }
+
+  .career-id__art .portrait {
+    width: 150px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .career-tile .keycap {
+    display: none;
+  }
+}
+
+/* Dark mode touch-ups. */
+:root[data-theme='dark'] .career-lineup li.is-you,
+:root[data-theme='dark'] .grid tr.is-you td {
+  background: color-mix(in srgb, #F5C542 26%, transparent);
+}

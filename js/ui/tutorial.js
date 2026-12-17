@@ -110,6 +110,52 @@
     ],
     progression: [
       { title: 'Summer growth', text: 'Runners grow by their potential grade. A season lost to injury slows it down.' }
+    ],
+
+    // Career mode: you're one runner, and an AI head coach runs the team.
+    'career:look': [
+      { title: 'Your look', text: 'Make your runner look like you, or nothing like you. Step through each part with the arrows, or press R for a random look. Changes save as you go, and you can come back any time from your hub.' }
+    ],
+    'career:career': [
+      { title: 'Welcome to the team', text: 'This is your hub. You’re one runner on the roster now: the head coach sets the lineup and the workouts, and you decide how you train, race and live.', target: '.career-id' },
+      { title: 'Next up', text: 'The big block always shows what’s next: preseason camp, workout day, race day, summer. Press its button or Enter to move the year along.', target: '.career-next' },
+      { title: 'Season goals', text: 'Pick a goal each season: a reach, a stretch or a moonshot. Hitting it earns the coach’s trust and followers; missing stings a little.', target: '.career-goal' },
+      { title: 'Your numbers', text: 'Coach trust decides close lineup calls and whether the coach says yes to you. GPA under 2.0 makes you ineligible. Team bond keeps your spirits up and can make you captain. Followers grow when you race well.', target: '.career-meters' },
+      { title: 'Your phone', text: 'Teammates text you about parties, study nights, extra miles and more. Your replies change your fatigue, form, morale, grades and friendships. You can text the coach too.', target: '.career-tile--phone' },
+      { title: 'How a year goes', text: 'Cross country in the fall, then indoor and outdoor track. Over the summer you pick a training plan and grow. After four years you graduate and see your legacy.' }
+    ],
+    'career:phone': [
+      { title: 'Texts', text: 'Each week brings a few texts. Unanswered ones lapse when the week ends, and some people notice. Party choices can feel great and cost you on race day; studying protects your GPA before exams.' },
+      { title: 'Text the coach', text: 'Two texts a week. Be honest: say your legs are dead when they are and the coach eases your session; say it when you’re fresh and trust drops. Flag a niggle early and it costs a week instead of a season.', target: '.phone--coach' }
+    ],
+    'career:careerworkout': [
+      { title: 'Workout day', text: 'The coach writes your session. You decide how to run it: as written, pushing for extra reps, controlled, or skipping it. Each choice shows the dose, race-day fatigue and injury risk.' },
+      { title: 'Weekly miles', text: 'Let the coach set your miles, or set them yourself. More miles build endurance but slow recovery, and a big jump over what you’re used to risks overuse injuries.', target: '.career-miles' }
+    ],
+    'career:careerrace': [
+      { title: 'Race day', text: 'In cross country the coach’s top seven race varsity. At invitationals everyone else runs JV; at championships they watch. Earn the coach’s trust and fitness to move up.' },
+      { title: 'Your plan', text: 'Pick your own race plan, or run the team’s. Ask the coach for advice by text and their pick shows up here.' }
+    ],
+    'career:race': [
+      { title: 'Find yourself', text: 'You’re the dot with the gold ring, labeled You. Your teammates are ringed in team colors. Change the speed or skip to the finish.' }
+    ],
+    'career:results': [
+      { title: 'Results', text: 'Your row is marked in gold. How you finished against your spot on the team moves the coach’s trust, and PRs and big finishes grow your followers.' }
+    ],
+    'career:trackrace': [
+      { title: 'On the track', text: 'You’re the runner with the gold ring. Tactical races go out slow and come down to the kick.' }
+    ],
+    'career:trackresults': [
+      { title: 'Track results', text: 'Your rows are marked in gold. A mark under the NCAA cut gets you to nationals, in two events at most.' }
+    ],
+    'career:careerprofile': [
+      { title: 'Profile and events', text: 'Everything except your ratings is yours to change: name, nickname, number, hometown, major, ritual and more. Pick up to two track events a season; the fit grade shows how well each suits you right now.' }
+    ],
+    'career:careerteam': [
+      { title: 'Team and rival', text: 'The coach’s depth chart, your roommate, training partner and rival. Every race you both run counts in the head-to-head.' }
+    ],
+    'career:summer': [
+      { title: 'Summer', text: 'Everyone grows over the summer by their potential. Your plan adds to it: mileage, speed, trails, altitude camp (big gains, some risk) or an internship.' }
     ]
   };
 
@@ -152,6 +198,8 @@
   // Which key a screen shows now (the hub has a track version).
   function keyFor(name) {
     const t = tut();
+    // Career mode has its own tips, keyed 'career:<screen>'.
+    if (XC.state && XC.state.mode === 'career') return `career:${name}`;
     if (name === 'hub' && XC.state && ['indoor', 'outdoor'].includes(XC.state.phase) && !t.seen['hub-track']) return 'hub-track';
     return name;
   }

@@ -15,7 +15,7 @@
 
   XC.save = function () {
     if (!XC.state) return;
-    const ok = XC.storage.saveGame(XC.state);
+    const ok = XC.state.mode === 'career' ? XC.storage.saveCareer(XC.state) : XC.storage.saveGame(XC.state);
     if (!ok && !saveWarned) {
       saveWarned = true;
       XC.ui.toast('Saving is off in this browser, so this dynasty lasts until you close the tab.', 'warn');
@@ -31,6 +31,14 @@
   let navigating = false;
 
   XC.go = function (name, params = {}) {
+    // Career mode: coaching screens send you to your runner's hub.
+    if (XC.state && XC.state.mode === 'career' && XC.career) {
+      const to = XC.career.redirect(name);
+      if (to !== name) {
+        name = to;
+        params = {};
+      }
+    }
     const screen = XC.screens[name];
     if (!screen) return;
     const seq = ++goSeq;

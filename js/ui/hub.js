@@ -514,7 +514,7 @@
           ? row('Race announcer', 'Spoken calls at each checkpoint and the finish.',
             ui.button(settings.announcer ? 'Turn off' : 'Turn on', () => { XC.settings.toggleAnnouncer(); XC.refresh(); }, { variant: 'ghost', size: 'small', attrs: { 'data-nav': '' } }))
           : row('Race announcer', 'This browser doesn’t support spoken audio.', h('span', { class: 'muted' }, 'Unavailable')),
-        XC.state ? row('Difficulty', XC.difficulty.of(XC.state).blurb, h('span', { class: 'badge' }, XC.difficulty.of(XC.state).label)) : null,
+        XC.state && XC.state.mode !== 'career' ? row('Difficulty', XC.difficulty.of(XC.state).blurb, h('span', { class: 'badge' }, XC.difficulty.of(XC.state).label)) : null,
         XC.state && XC.tutorial ? row('Tutorial tips', XC.tutorial.isOn() ? 'Boxes explain each screen the first time you open it.' : 'Turn on to see how each screen works.',
           h('div', { class: 'setting__choices' },
             ui.button(XC.tutorial.isOn() ? 'Turn off' : 'Turn on', () => { XC.tutorial.setOn(!XC.tutorial.isOn()); XC.refresh(); }, { variant: 'ghost', size: 'small', attrs: { 'data-nav': '' } }),
@@ -529,9 +529,19 @@
               })))),
         row('Autosave', XC.storage.available ? 'Progress saves after every action.' : 'Saving is off in this browser, so progress lasts until you close the tab.',
           h('span', { class: 'badge' }, XC.storage.available ? 'On' : 'Off')),
-        row('Title screen', 'Leave the hub. Your dynasty stays saved.',
+        row('Title screen', XC.state && XC.state.mode === 'career' ? 'Your career stays saved.' : 'Leave the hub. Your dynasty stays saved.',
           ui.button('Go to title', () => XC.go('title'), { variant: 'ghost', size: 'small', attrs: { 'data-nav': '' } })),
-        row('Delete dynasty', 'Erase this save and start fresh.',
+        XC.state && XC.state.mode === 'career' ? row('Delete career', 'Erase this runner’s career. Your dynasty save isn’t touched.',
+          ui.button('Delete', async () => {
+            const you = XC.career.you(XC.state);
+            const ok = await ui.confirm(`Delete ${you ? XC.athletes.fullName(you) : 'this runner'}’s career at ${XC.state.school.short}? This can’t be undone.`, 'Delete');
+            if (!ok) return;
+            XC.storage.clearCareer();
+            XC.state = null;
+            ui.setTheme();
+            XC.go('title');
+          }, { variant: 'danger', size: 'small', attrs: { 'data-nav': '' } })) : null,
+        XC.state && XC.state.mode === 'career' ? null : row('Delete dynasty', 'Erase this save and start fresh.',
           ui.button('Delete', async () => {
             const ok = await ui.confirm(`Delete Coach ${XC.state.coach.name}'s dynasty at ${XC.state.school.short}? This can’t be undone.`, 'Delete');
             if (!ok) return;

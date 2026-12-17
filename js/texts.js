@@ -268,6 +268,8 @@
   // A new block: morale drifts back, last block's texts go, new ones arrive.
   X.roll = function (state, rng = Math.random) {
     state.inbox = [];
+    // Career mode has its own phone (js/career.js).
+    if (state.mode === 'career') return state.inbox;
     if (!T().inSeason(state)) return state.inbox;
     state.programs.forEach((sq) => {
       const roster = state.squads[sq].roster;

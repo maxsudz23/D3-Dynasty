@@ -15,6 +15,10 @@
   // sentences) and keep the list to six.
   const CHANGELOG = [
     {
+      date: 'Dec 16, 2026',
+      text: 'New: career mode. Sign as a blue chip, recruit or walk-on, design your runner and pick your track events, then live four years at a real D3 program: choose how hard to run each workout, text your coach, answer teammates about parties and study nights, keep your GPA up, chase season goals and a rival, and see your legacy at graduation.'
+    },
+    {
       date: 'Dec 9, 2026',
       text: 'Track and field is here. After cross country, coach an indoor and an outdoor season from the 800 to the 10,000 and steeplechase: give each runner two events, add new speed workouts for your middle-distance runners, chase NCAA cuts, and carry the spring’s fitness into the fall. New dynasties can also turn on a tutorial.'
     },
@@ -33,10 +37,6 @@
     {
       date: 'Nov 17, 2026',
       text: 'The franchise menu is now a wall of blocks that scrolls sideways. Hover a block to bring it to life: a new runner on the depth chart, a calendar tearing off pages, a buzzing phone, a glowing trophy case and more.'
-    },
-    {
-      date: 'Nov 17, 2026',
-      text: 'Dark mode now follows your device unless you pick Light or Dark under Theme in Settings. Screens fade into each other, and clicking outside a confirm box cancels it.'
     }
   ];
 
@@ -62,6 +62,22 @@
     XC.go('hub');
   }
 
+  function continueCareer(saved) {
+    XC.audio.select();
+    XC.state = XC.season.migrate(saved);
+    XC.activeSquad = saved.career.sq;
+    ui.setTheme(saved.school.primary, saved.school.accent, saved.school);
+    XC.go(saved.career.done ? 'finale' : 'career');
+  }
+
+  // A line about a saved career: "Sam Lee, sophomore at WashU".
+  function careerLine(saved) {
+    const you = XC.career.you(saved);
+    if (!you) return `A career at ${saved.school.short}`;
+    if (saved.career.done) return `${XC.athletes.fullName(you)}, graduated from ${saved.school.short}`;
+    return `${XC.athletes.fullName(you)}, ${XC.athletes.yearLong(you.year).toLowerCase()} at ${saved.school.short}, ${XC.season.yearOf(saved.season)}`;
+  }
+
   async function newGame(saved) {
     if (saved) {
       const ok = await ui.confirm(`Start over? This replaces Coach ${saved.coach.name}'s dynasty at ${saved.school.short}.`, 'Start over');
@@ -76,7 +92,9 @@
     context: false,
     render(root) {
       const saved = XC.storage.loadGame();
+      const career = XC.storage.loadCareer();
       this.saved = saved;
+      this.career = career;
       const menu = h('div', { class: 'title-menu' });
       if (saved) {
         menu.appendChild(ui.button('Continue dynasty', () => continueGame(saved), { variant: 'primary', size: 'big', attrs: { 'data-nav': '', 'data-autofocus': '' } }));
@@ -84,8 +102,17 @@
           `Coach ${saved.coach.name} at ${saved.school.short}, ${XC.season.yearOf(saved.season)} season`));
         menu.appendChild(ui.button('New dynasty', () => newGame(saved), { variant: 'ghost', attrs: { 'data-nav': '' } }));
       } else {
-        menu.appendChild(ui.button('New dynasty', () => newGame(null), { variant: 'primary', size: 'big', attrs: { 'data-nav': '', 'data-autofocus': '' } }));
+        menu.appendChild(ui.button('New dynasty', () => newGame(null), { variant: career ? 'ghost' : 'primary', size: career ? '' : 'big', attrs: Object.assign({ 'data-nav': '' }, career ? {} : { 'data-autofocus': '' }) }));
       }
+      // Career mode: one runner, four years.
+      const careerMenu = h('div', { class: 'title-career' },
+        h('p', { class: 'title-career__label' }, 'Career mode'),
+        career
+          ? ui.button(career.career.done ? 'View your career' : 'Continue career', () => continueCareer(career), { variant: saved ? 'ghost' : 'primary', size: saved ? '' : 'big', attrs: Object.assign({ 'data-nav': '' }, saved ? {} : { 'data-autofocus': '' }) })
+          : null,
+        career ? h('p', { class: 'title-save' }, careerLine(career)) : h('p', { class: 'title-save' }, 'Be the runner: pick a school, train, race and text your coach for four years.'),
+        ui.button('New career', () => { XC.audio.select(); XC.go('careersetup'); }, { variant: 'ghost', attrs: { 'data-nav': '' } }));
+      menu.appendChild(careerMenu);
       if (!XC.storage.available) {
         menu.appendChild(h('p', { class: 'title-save' }, 'Saving is off in this browser, so a dynasty lasts until you close the tab.'));
       }
@@ -111,6 +138,7 @@
       if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('summary')) return false;
       if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
         if (this.saved) continueGame(this.saved);
+        else if (this.career) continueCareer(this.career);
         else newGame(null);
         return true;
       }

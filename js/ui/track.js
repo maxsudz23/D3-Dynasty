@@ -17,6 +17,9 @@
     : []);
 
   // Team colors for a results row: your school, or a rival by id.
+  // Career mode: is this results row the player's runner?
+  const isYou = (r) => !!(XC.career && XC.career.isCareer(XC.state) && r.athleteId === XC.state.career.id);
+
   function teamFor(state, id) {
     if (id === 'user') return { id: 'user', primary: state.school.primary, accent: state.school.accent };
     const s = XC.schools.byId(id);
@@ -635,7 +638,16 @@
         ctx.fillStyle = '#FFFFFF';
         ctx.strokeStyle = 'rgba(0,0,0,0.7)';
         ctx.lineWidth = 3;
-        const label = o.en.e.runner.last;
+        const label = o.en.e.runner.you ? 'You' : o.en.e.runner.last;
+        if (o.en.e.runner.you) {
+          ctx.strokeStyle = '#F5C542';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(x, y, r * 2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+          ctx.lineWidth = 3;
+        }
         ctx.strokeText(label, x + r * 1.8, y - r * 1.2);
         ctx.fillText(label, x + r * 1.8, y - r * 1.2);
       });
@@ -658,7 +670,7 @@
         const dnf = o.en.dnfAt !== null && o.d >= o.en.dnfAt * this.meters - 1e-6;
         const lapsLeft = Math.ceil((this.meters - o.d) / this.lap - 1e-9);
         const status = dnf ? 'DNF' : done(o) ? TR.fmt(o.en.e.time) : this.phase === 'marks' ? '' : `${lapsLeft} to go`;
-        this.userList.appendChild(h('li', { class: 'is-user' },
+        this.userList.appendChild(h('li', { class: o.en.e.runner.you ? 'is-user is-you' : 'is-user' },
           h('span', { class: 'pos' }, dnf ? '—' : String(i + 1)),
           h('span', null, A.shortName(o.en.e.runner), o.en.e.doubled ? h('span', { class: 'race__plan' }, 'Double') : null),
           h('span', null, status)));
@@ -815,7 +827,7 @@
       const table = h('div', { class: 'table-wrap' }, h('table', { class: 'grid' },
         h('caption', { class: 'visually-hidden' }, `${TR.EVENTS[this.ev].label} results`),
         h('thead', null, h('tr', null, ['Pl', 'Runner', 'Team', 'Time', ''].map((c, i) => h('th', { scope: 'col', class: i === 1 ? 'cell-name' : i === 2 ? 'cell-left' : '' }, c)))),
-        h('tbody', null, race.rows.map((r) => h('tr', { class: r.isUser ? 'is-user' : '' },
+        h('tbody', null, race.rows.map((r) => h('tr', { class: r.isUser ? `is-user${isYou(r) ? ' is-you' : ''}` : '' },
           h('td', null, r.place ? String(r.place) : '—'),
           h('td', { class: 'cell-name' }, r.name),
           h('td', { class: 'cell-left cell-team' }, ui.teamMark(teamFor(state, r.teamId)), r.short),

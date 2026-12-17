@@ -20,16 +20,17 @@
   }
 
   XC.screens.look = {
-    title: 'Runner look',
+    title: () => (XC.state && XC.state.mode === 'career' ? 'Your look' : 'Runner look'),
     squadTabs: false,
 
     render(root, params = {}) {
       const state = XC.state;
       if (!state) return XC.go('title');
       const found = findAthlete(state, params.id);
-      if (!found || found.a.real) return XC.go('roster');
+      if (!found || found.a.real) return XC.go(params.backScreen || 'roster');
       this.root = root;
       this.backParams = params.back || {};
+      this.backScreen = params.backScreen || 'roster';
       this.a = found.a;
       this.sq = found.sq;
       L.ensure(this.a, this.sq);
@@ -129,7 +130,7 @@
     },
 
     back() {
-      XC.go('roster', this.backParams || {});
+      XC.go(this.backScreen || 'roster', this.backScreen === 'roster' ? this.backParams || {} : {});
     }
   };
 })(window.XC = window.XC || {});

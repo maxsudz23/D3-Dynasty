@@ -399,6 +399,14 @@
       seasonEl.textContent = '';
       return;
     }
+    if (state.mode === 'career' && XC.career) {
+      const you = XC.career.you(state);
+      repEl.appendChild(h('span', { class: 'rep__num' }, `Trust ${Math.round(state.career.trust)} · GPA ${state.career.gpa.toFixed(2)}`));
+      seasonEl.textContent = state.career.done
+        ? 'Graduated'
+        : `${XC.season.yearOf(state.season)} ${phaseLabel(state)}${you ? ` · ${XC.athletes.yearLong(you.year)}` : ''}`;
+      return;
+    }
     repEl.appendChild(ui.stars(state.rep));
     repEl.appendChild(h('span', { class: 'rep__num' }, `Rep ${Math.round(state.rep)}`));
     seasonEl.textContent = `${XC.season.yearOf(state.season)} ${phaseLabel(state)}`;
