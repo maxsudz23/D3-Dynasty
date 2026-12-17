@@ -42,6 +42,7 @@
       const state = XC.state;
       if (!state) return XC.go('title');
       if (state.phase !== 'preseason') return XC.go('hub');
+      if (XC.difficulty.recruitMode(state) === 'scout') return XC.go('recruit');
       this.root = root;
       this.draw();
     },
@@ -62,13 +63,15 @@
       this.countEl = h('p', { class: 'wheel__count', role: 'status' });
       this.spinBtn = ui.button('Spin', () => this.spin(), { variant: 'primary', size: 'big', key: 'Space', attrs: { 'data-autofocus': '' } });
       this.allBtn = ui.button('Spin all', () => this.spinAll(), { variant: 'ghost', key: 'A' });
-      const win = S.repWindow(state.rep);
+      const win = XC.difficulty.range(state);
 
       const wheel = h('section', { class: 'wheel', 'aria-label': 'Wheel' },
         h('div', { class: 'wheel__canvas-wrap' }, this.canvas),
         this.countEl,
         h('div', { class: 'actions' }, this.spinBtn, this.allBtn),
-        h('p', { class: 'wheel__window' }, `Reputation ${Math.round(state.rep)} puts recruits between ${win.min} and ${win.max} overall.`));
+        h('p', { class: 'wheel__window' }, XC.difficulty.key(state) === 'easy'
+          ? `Reputation ${Math.round(state.rep)} puts recruits between ${win.min} and ${win.max} overall.`
+          : `Reputation ${Math.round(state.rep)} opens the pool up to ${win.max} overall. Most recruits land toward the low end; blue chips land high.`));
 
       this.board = h('section', { class: 'board', 'aria-label': 'Prospect board' });
       root.appendChild(h('div', { class: 'wheel-screen' }, wheel, this.board));
@@ -81,13 +84,13 @@
       const rec = XC.state.recruiting[sq];
       if (rec.people || loading[sq]) return;
       loading[sq] = true;
-      const result = await XC.api.fetchPeople(S.SPINS, sq);
+      const result = await XC.api.fetchPeople(S.SPINS, sq, XC.state.school);
       loading[sq] = false;
       if (!XC.state || !XC.state.recruiting || XC.state.recruiting[sq] !== rec) return;
       rec.people = result.people;
       rec.live = result.live;
       XC.save();
-      if (!result.live) ui.toast('Recruit photos are unavailable right now, so this class uses scouting sketches and local names.', 'warn');
+      if (!result.live) ui.toast('Recruit names are unavailable right now, so this class uses local names.', 'warn');
       if (XC.currentScreen() === 'wheel' && XC.activeSquad === sq) this.updateControls();
     },
 
@@ -269,7 +272,7 @@
       board.appendChild(h('div', { class: 'board__head' },
         h('div', null,
           h('h2', { class: 'section-title' }, `${S.squadLabel(sq)} prospect board`),
-          h('p', { class: 'muted' }, `${open} open roster spot${open === 1 ? '' : 's'} of ${S.ROSTER_CAP}. Signed: ${S.signedCount(state, sq)}`)),
+          h('p', { class: 'muted' }, `${open} open roster spot${open === 1 ? '' : 's'} of ${S.rosterCap(state, sq)}. Signed: ${S.signedCount(state, sq)}`)),
         h('div', { class: 'actions' },
           ui.button('Manage roster', () => XC.go('roster', { mode: 'cut', from: 'wheel' }), { variant: 'ghost', size: 'small' }),
           ui.button('Finish recruiting', () => this.finish(), { variant: 'primary', size: 'small', disabled: !allDone }))));
@@ -285,7 +288,7 @@
       }
 
       const list = h('ul', { class: 'board__list' });
-      rec.prospects.slice().reverse().forEach((p) => list.appendChild(this.prospectCard(p, open, p.id === newId)));
+      rec.prospects.toReversed().forEach((p) => list.appendChild(this.prospectCard(p, open, p.id === newId)));
       board.appendChild(list);
     },
 
@@ -360,7 +363,7 @@
         { key: 'Space', label: 'Spin', action: () => this.spin() },
         { key: 'A', label: 'Spin all', action: () => this.spinAll() }
       ];
-      if (XC.state && XC.state.programs.length > 1) items.push({ key: 'Q E', label: 'Squad', action: () => XC.setSquad(XC.activeSquad === 'M' ? 'W' : 'M') });
+      if (XC.state && XC.state.programs.length > 1) items.push({ key: 'Q E', label: 'Squad', keyboardOnly: true, action: () => XC.setSquad(XC.activeSquad === 'M' ? 'W' : 'M') });
       items.push({ key: 'Esc', label: 'Hub', action: () => XC.go('hub') });
       return items;
     },

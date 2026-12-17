@@ -61,7 +61,7 @@
       const fill = meter.querySelector('.meter__fill');
       requestAnimationFrame(() => requestAnimationFrame(() => fill.style.setProperty('--fill', `${U.clamp(entry.repEnd, 0, 100)}%`)));
       const nextRep = entry.repEnd > 80 ? entry.repEnd - 5 : entry.repEnd > 20 ? entry.repEnd - 3 : entry.repEnd;
-      const win = S.repWindow(nextRep);
+      const win = XC.difficulty.range(Object.assign({}, state, { rep: nextRep }));
 
       const highlights = [];
       if (q.aa.length) highlights.push(['good', `All-Americans: ${q.aa.join(', ')}.`]);
@@ -69,6 +69,8 @@
       if (q.regional === 1) highlights.push(['good', 'Regional champions.']);
       if (q.mvp && q.mvp.pr) highlights.push(['', `Fastest on the team: ${q.mvp.name}, ${U.formatTime(q.mvp.pr)}.`]);
       highlights.push(['', `Next recruiting class: ${win.min}–${win.max} OVR after the offseason reputation dip.`]);
+      highlights.push(['good', `The athletic department's payout comes after outdoor track: $${XC.facilities.payout(entry).total}k so far, more for track titles and All-Americans.`]);
+      highlights.push(['', 'Next up: indoor track. Assign events to every runner, then race through March.']);
 
       root.appendChild(h('div', { class: 'stack' },
         hero,
@@ -81,14 +83,16 @@
                 h('span', null, `Finished at ${Math.round(entry.repEnd)}`)))),
             ui.panel('Highlights', h('ul', { class: 'notes' }, highlights.map(([k, t]) => h('li', { class: k ? `note--${k}` : '' }, t)))))),
         h('div', { class: 'actions actions--end' },
-          ui.button('Continue to graduation', () => this.next(), { variant: 'primary', size: 'big', key: 'Enter', attrs: { 'data-autofocus': '' } }))));
+          ui.button('Start indoor track', () => this.next(), { variant: 'primary', size: 'big', key: 'Enter', attrs: { 'data-autofocus': '' } }))));
     },
 
+    // On to indoor track; graduation comes after outdoor.
     next() {
-      S.beginOffseason(XC.state);
+      if (XC.state.phase !== 'recap') return;
+      XC.track.start(XC.state, 'indoor');
       XC.save();
       XC.audio.select();
-      XC.go('graduation');
+      XC.go('events', { back: 'hub' });
     },
 
     onSquadChange() {
@@ -97,7 +101,7 @@
 
     legend() {
       const items = [{ key: 'Enter', label: 'Continue', action: () => this.next() }];
-      if (XC.state && XC.state.programs.length > 1) items.push({ key: 'Q E', label: 'Squad', action: () => XC.setSquad(XC.activeSquad === 'M' ? 'W' : 'M') });
+      if (XC.state && XC.state.programs.length > 1) items.push({ key: 'Q E', label: 'Squad', keyboardOnly: true, action: () => XC.setSquad(XC.activeSquad === 'M' ? 'W' : 'M') });
       items.push({ key: 'Esc', label: 'Hub', action: () => XC.go('hub') });
       return items;
     },
@@ -173,7 +177,7 @@
 
     legend() {
       const items = [{ key: 'Enter', label: 'Continue', action: () => this.next() }];
-      if (XC.state && XC.state.programs.length > 1) items.push({ key: 'Q E', label: 'Squad', action: () => XC.setSquad(XC.activeSquad === 'M' ? 'W' : 'M') });
+      if (XC.state && XC.state.programs.length > 1) items.push({ key: 'Q E', label: 'Squad', keyboardOnly: true, action: () => XC.setSquad(XC.activeSquad === 'M' ? 'W' : 'M') });
       items.push({ key: 'Esc', label: 'Hub', action: () => XC.go('hub') });
       return items;
     },
@@ -246,7 +250,7 @@
 
     legend() {
       const items = [{ key: 'Enter', label: 'Continue', action: () => this.next() }];
-      if (XC.state && XC.state.programs.length > 1) items.push({ key: 'Q E', label: 'Squad', action: () => XC.setSquad(XC.activeSquad === 'M' ? 'W' : 'M') });
+      if (XC.state && XC.state.programs.length > 1) items.push({ key: 'Q E', label: 'Squad', keyboardOnly: true, action: () => XC.setSquad(XC.activeSquad === 'M' ? 'W' : 'M') });
       items.push({ key: 'Esc', label: 'Hub', action: () => XC.go('hub') });
       return items;
     },

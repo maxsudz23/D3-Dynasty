@@ -57,7 +57,34 @@
     }
   };
 
-  S.loadSettings = () => Object.assign({ muted: false, announcer: false }, read(SETTINGS_KEY) || read(LEGACY_SETTINGS_KEY) || {});
+  // Career mode (js/career.js) keeps its own slot, so a career and a
+  // dynasty can both be saved.
+  const CAREER_KEY = 'd3dynasty.career.v1';
+  S.loadCareer = () => {
+    const data = read(CAREER_KEY);
+    return data && data.version === 1 && data.mode === 'career' && data.career ? data : null;
+  };
+  S.saveCareer = (state) => write(CAREER_KEY, state);
+  S.clearCareer = () => {
+    if (!S.available) return;
+    try {
+      window.localStorage.removeItem(CAREER_KEY);
+    } catch (err) {
+      /* nothing to clear */
+    }
+  };
+
+  S.SETTINGS_KEY = SETTINGS_KEY;
+  S.THEMES = ['system', 'light', 'dark'];
+  // theme: 'system' follows the device; 'light' or 'dark' pins it. Settings
+  // from before the system option kept a dark flag: on stays dark, off
+  // follows the system.
+  S.loadSettings = () => {
+    const s = Object.assign({ muted: false, announcer: false }, read(SETTINGS_KEY) || read(LEGACY_SETTINGS_KEY) || {});
+    if (!S.THEMES.includes(s.theme)) s.theme = s.dark ? 'dark' : 'system';
+    delete s.dark;
+    return s;
+  };
   S.saveSettings = (settings) => write(SETTINGS_KEY, settings);
 
   XC.storage = S;

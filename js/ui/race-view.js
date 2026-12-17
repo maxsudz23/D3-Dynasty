@@ -11,20 +11,10 @@
   const R = XC.race;
   XC.screens = XC.screens || {};
 
-  const COURSE = [
-    [0.06, 0.8], [0.22, 0.88], [0.42, 0.84], [0.6, 0.9], [0.8, 0.84], [0.94, 0.66], [0.88, 0.44],
-    [0.7, 0.4], [0.62, 0.22], [0.76, 0.1], [0.52, 0.06], [0.34, 0.16], [0.4, 0.36], [0.24, 0.44],
-    [0.08, 0.3], [0.04, 0.52], [0.14, 0.66], [0.28, 0.7]
-  ];
+  const C = XC.course;
   const GRASS = { flat: '#7DA35F', rolling: '#729A57', hilly: '#668D4E', mud: '#6E8A4E' };
   const TRAIL = { flat: '#DCCFA6', rolling: '#D6C89C', hilly: '#CDBE92', mud: '#8A6A48' };
   const REAL_SECONDS = 16;
-
-  function catmull(p0, p1, p2, p3, t) {
-    const t2 = t * t;
-    const t3 = t2 * t;
-    return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
-  }
 
   XC.screens.race = {
     title: 'Race day',
@@ -49,6 +39,7 @@
       const race = this.race;
       const meet = this.meet;
       const sq = race.squad;
+      this.layout = C.layoutFor(meet.course);
       this.teams = {};
       race.teams.forEach((t) => { this.teams[t.id] = t; });
       this.entries = race.sim.all.map((e, i) => Object.assign(e, { lane: ((i * 7919) % 13) - 6 }));
@@ -72,15 +63,20 @@
         type: 'button', 'aria-pressed': String(n === 1), on: { click: () => this.setSpeed(n) }
       }, `${n}x`));
       this.skipBtn = ui.button('Skip to finish', () => this.skip(), { variant: 'ghost', key: 'Space' });
-      this.nextBtn = ui.button(this.isLast ? 'View results' : `Next: ${S.squadLabel(XC.live.races[this.params.i + 1].squad)} race`,
+      // Invitationals name their races after the host's colors.
+      this.names = S.raceNames(XC.state, meet);
+      const raceLabel = (r) => (this.names ? `${S.squadLabel(r.squad)} ${r.jv ? this.names.jv : this.names.varsity}` : `${S.squadLabel(r.squad)} race`);
+      this.nextBtn = ui.button(this.isLast ? 'View results' : `Next: ${raceLabel(XC.live.races[this.params.i + 1])}`,
         () => this.next(), { variant: 'primary', size: 'big', key: 'Enter' });
       this.nextBtn.hidden = true;
 
       root.appendChild(h('div', { class: 'race' },
         h('div', { class: 'race__head' },
           h('div', { class: 'race__heading' },
-            h('h2', { class: 'race__title' }, `${S.squadLabel(sq)} ${R.DIST[sq].label}`),
-            h('p', { class: 'race__sub' }, `${meet.name}, ${meet.course.name}. ${R.COURSES[meet.course.type].label}${meet.weather ? `, ${XC.api.toF(meet.weather.tempC)}° and ${meet.weather.label.toLowerCase()}` : ''}`)),
+            h('h2', { class: 'race__title' }, this.names
+              ? `${race.jv ? this.names.jv : this.names.varsity}: ${S.squadLabel(sq)} ${R.DIST[sq].label}`
+              : `${S.squadLabel(sq)} ${R.DIST[sq].label}`),
+            h('p', { class: 'race__sub' }, `${meet.name}, ${meet.course.name}. ${R.COURSES[meet.course.type].label}, ${U.lowerFirst(C.lapsText(this.layout, sq))}${meet.weather ? `, ${XC.api.toF(meet.weather.tempC)}° and ${meet.weather.label.toLowerCase()}` : ''}`)),
           h('div', { class: 'actions race__controls' },
             h('div', { class: 'speed', role: 'group', 'aria-label': 'Playback speed' }, this.speedBtns),
             this.skipBtn,
@@ -154,33 +150,30 @@
       this.draw();
     },
 
+    // The course's legs and this squad's race path in canvas pixels. Loops
+    // repeat their first point so arc length covers the whole circuit.
     buildPath() {
-      const pad = 26 * this.k;
-      const pts = COURSE.map(([x, y]) => [pad + x * (this.W - 2 * pad), pad + y * (this.H - 2 * pad)]);
-      const samples = [];
-      for (let i = 0; i < pts.length - 1; i++) {
-        const p0 = pts[Math.max(0, i - 1)];
-        const p1 = pts[i];
-        const p2 = pts[i + 1];
-        const p3 = pts[Math.min(pts.length - 1, i + 2)];
-        for (let s = 0; s < 24; s++) {
-          const t = s / 24;
-          samples.push([catmull(p0[0], p1[0], p2[0], p3[0], t), catmull(p0[1], p1[1], p2[1], p3[1], t)]);
+      const toCanvas = (pts, closed) => {
+        const samples = pts.map(([x, y]) => [x * this.W, y * this.H]);
+        if (closed) samples.push(samples[0]);
+        const cum = [0];
+        for (let i = 1; i < samples.length; i++) {
+          cum.push(cum[i - 1] + Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]));
         }
-      }
-      samples.push(pts[pts.length - 1]);
-      const cum = [0];
-      for (let i = 1; i < samples.length; i++) {
-        cum.push(cum[i - 1] + Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]));
-      }
-      this.path = samples;
-      this.cum = cum;
-      this.total = cum[cum.length - 1];
+        return { pts: samples, cum, total: cum[cum.length - 1], closed };
+      };
+      this.legPaths = this.layout.legs.map((leg) => toCanvas(leg.pts, leg.closed));
+      this.racePath = toCanvas(this.layout.race[this.race.squad].pts, false);
     },
 
-    pointAt(frac) {
-      const target = U.clamp(frac, 0, 1) * this.total;
-      const cum = this.cum;
+    // Position for race progress p (0..1), following laps on loop courses.
+    runnerAt(p) {
+      return this.pointAt(this.racePath, p);
+    },
+
+    pointAt(path, frac) {
+      const target = U.clamp(frac, 0, 1) * path.total;
+      const cum = path.cum;
       let lo = 0;
       let hi = cum.length - 1;
       while (lo < hi - 1) {
@@ -188,8 +181,8 @@
         if (cum[mid] <= target) lo = mid;
         else hi = mid;
       }
-      const a = this.path[lo];
-      const b = this.path[hi];
+      const a = path.pts[lo];
+      const b = path.pts[hi];
       const seg = cum[hi] - cum[lo] || 1;
       const t = (target - cum[lo]) / seg;
       const dx = b[0] - a[0];
@@ -224,23 +217,35 @@
       }
 
       const rng = U.mulberry32(U.hash(this.meet.id));
-      if (type === 'hilly' || type === 'rolling') {
-        ctx.strokeStyle = 'rgba(30,40,20,0.12)';
-        ctx.lineWidth = 1.5;
-        const hills = type === 'hilly' ? 3 : 2;
-        for (let i = 0; i < hills; i++) {
-          const cx = U.randFloat(0.2, 0.8, rng) * W;
-          const cy = U.randFloat(0.2, 0.8, rng) * H;
-          for (let r = 1; r <= 5; r++) {
-            ctx.beginPath();
-            ctx.ellipse(cx, cy, r * 26 * k, r * 16 * k, 0.4, 0, Math.PI * 2);
-            ctx.stroke();
-          }
+      // Hills from the course's elevation field: shading plus contour rings,
+      // more rings for taller hills.
+      const tallest = Math.max(1, ...this.layout.hills.map((hl) => hl.h));
+      this.layout.hills.forEach((hl) => {
+        const cx = hl.x * W;
+        const cy = hl.y * H;
+        const rx = hl.rx * W * 1.6;
+        const ry = hl.ry * H * 1.6;
+        const strength = hl.h / tallest;
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(rx, ry));
+        grad.addColorStop(0, `rgba(255,255,230,${0.12 * strength})`);
+        grad.addColorStop(1, 'rgba(255,255,230,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const rings = Math.max(1, Math.round(hl.h / 4));
+        ctx.strokeStyle = 'rgba(30,40,20,0.14)';
+        ctx.lineWidth = 1.2;
+        for (let r = 1; r <= Math.min(rings, 7); r++) {
+          const f = r / (Math.min(rings, 7) + 1);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx * f, ry * f, 0, 0, Math.PI * 2);
+          ctx.stroke();
         }
-      }
+      });
 
       // Trees, kept off the trail
-      const nearPath = (x, y, d) => this.path.some((p) => Math.hypot(p[0] - x, p[1] - y) < d);
+      const nearPath = (x, y, d) => this.legPaths.some((lp) => lp.pts.some((p) => Math.hypot(p[0] - x, p[1] - y) < d));
       for (let i = 0; i < 90; i++) {
         const x = rng() * W;
         const y = rng() * H;
@@ -263,31 +268,57 @@
       // Trail
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      const trace = () => {
+      // Every leg's edge goes down before any trail, so junctions and
+      // crossings join cleanly.
+      const trace = (lp) => {
         ctx.beginPath();
-        this.path.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+        lp.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+        if (lp.closed) ctx.closePath();
       };
-      trace();
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-      ctx.lineWidth = 22 * k;
-      ctx.stroke();
-      trace();
-      ctx.strokeStyle = TRAIL[type];
-      ctx.lineWidth = 17 * k;
-      ctx.stroke();
+      this.legPaths.forEach((lp) => {
+        trace(lp);
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 22 * k;
+        ctx.stroke();
+      });
+      this.legPaths.forEach((lp) => {
+        trace(lp);
+        ctx.strokeStyle = TRAIL[type];
+        ctx.lineWidth = 17 * k;
+        ctx.stroke();
+      });
       if (type === 'mud') {
         ctx.fillStyle = 'rgba(70,45,25,0.35)';
         for (let i = 0; i < 40; i++) {
-          const p = this.pointAt(rng());
+          const p = this.pointAt(this.legPaths[Math.floor(rng() * this.legPaths.length)], rng());
           ctx.beginPath();
           ctx.ellipse(p.x, p.y, (4 + rng() * 6) * k, (3 + rng() * 4) * k, rng() * 3, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
+      // Arrows showing which way the course runs
+      ctx.fillStyle = 'rgba(26,36,49,0.35)';
+      const arrowAt = [];
+      this.legPaths.forEach((lp) => {
+        for (let d = 50 * k; d < lp.total; d += 130 * k) arrowAt.push(this.pointAt(lp, d / lp.total));
+      });
+      arrowAt.forEach((p) => {
+        const tx = p.ny;
+        const ty = -p.nx;
+        const s = 4.5 * k;
+        ctx.beginPath();
+        ctx.moveTo(p.x + tx * s, p.y + ty * s);
+        ctx.lineTo(p.x - tx * s + p.nx * s, p.y - ty * s + p.ny * s);
+        ctx.lineTo(p.x - tx * s - p.nx * s, p.y - ty * s - p.ny * s);
+        ctx.closePath();
+        ctx.fill();
+      });
+
       // Start and finish lines
+      const sq = this.race.squad;
       const line = (frac, checkered) => {
-        const p = this.pointAt(frac);
+        const p = this.pointAt(this.racePath, frac);
         const half = 14 * k;
         const steps = 6;
         for (let s = 0; s < steps; s++) {
@@ -301,12 +332,12 @@
           ctx.stroke();
         }
       };
-      line(0.002, false);
-      line(0.998, true);
+      line(0, false);
+      line(1, true);
 
       // Labels
       const tag = (frac, text, dy) => {
-        const p = this.pointAt(frac);
+        const p = this.pointAt(this.racePath, frac);
         ctx.font = `700 ${12 * k}px 'Saira Condensed', sans-serif`;
         const w = ctx.measureText(text).width + 12 * k;
         const x = U.clamp(p.x - w / 2, 4, W - w - 4);
@@ -319,12 +350,19 @@
       };
       tag(0, 'Start', 14);
       tag(1, 'Finish', -34);
-      R.DIST[this.race.squad].checkpoints.forEach((label, i) => {
-        const frac = (i + 1) / 4;
-        const p = this.pointAt(frac);
+      // On lapped courses several splits can share a spot; label them together.
+      const marks = [];
+      R.DIST[sq].checkpoints.forEach((label, i) => {
+        const at = (i + 1) / 4;
+        const p = this.pointAt(this.racePath, at);
+        const near = marks.find((m) => Math.hypot(m.p.x - p.x, m.p.y - p.y) < 40 * k);
+        if (near) near.labels.push(label);
+        else marks.push({ at, p, labels: [label] });
+      });
+      marks.forEach((m) => {
         ctx.fillStyle = '#F2F5F8';
-        ctx.fillRect(p.x - 1.5 * k, p.y - 22 * k, 3 * k, 22 * k);
-        tag(frac, label, -40);
+        ctx.fillRect(m.p.x - 1.5 * k, m.p.y - 22 * k, 3 * k, 22 * k);
+        tag(m.at, m.labels.join(' · '), -40);
       });
 
       this.staticLayer = off;
@@ -407,13 +445,16 @@
 
     finish() {
       this.phase = 'done';
-      const res = this.meet.results[this.race.squad];
+      const res = this.race.jv ? this.meet.jv[this.race.squad] : this.meet.results[this.race.squad];
       const school = XC.state.school.short;
       let line;
       if (res.userPlace) line = `${res.winner.short} takes the team title with ${res.winner.score}. ${school} finishes ${U.ordinal(res.userPlace)} with ${res.userScore}.`;
       else if (res.winner) line = `${res.winner.short} takes the team title with ${res.winner.score} points.`;
       else line = 'The race is final.';
-      setTimeout(() => this.say(line), 600);
+      // Only if this race is still on screen: moving on quickly must not
+      // carry this call into the next race.
+      const race = this.race;
+      setTimeout(() => { if (this.race === race) this.say(line); }, 600);
       this.skipBtn.hidden = true;
       this.nextBtn.hidden = false;
       this.nextBtn.focus();
@@ -444,7 +485,7 @@
 
       this.entries.forEach((e) => {
         const p = this.phase === 'marks' ? 0 : R.progressAt(e, T);
-        const pos = this.pointAt(p);
+        const pos = this.runnerAt(p);
         const lane = e.lane * 1.1 * k;
         const x = pos.x + pos.nx * lane;
         const y = pos.y + pos.ny * lane;
@@ -502,8 +543,19 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(text, x + 5 * k, y + 8 * k);
       };
+      // Career mode: you get a gold ring and a label the whole race.
+      const me = user.find((u) => u.e.runner && u.e.runner.you);
+      if (me) {
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(me.x, me.y, 10 * k, 0, Math.PI * 2);
+        ctx.strokeStyle = '#F5C542';
+        ctx.lineWidth = 3 * k;
+        ctx.stroke();
+        label(me, me.done ? `You: ${U.formatTime(me.e.time)}` : 'You', '#F5C542');
+      }
       if (this.phase !== 'marks') {
-        const front = user.filter((u) => !u.done).sort((a, b) => b.p - a.p)[0];
+        const front = user.filter((u) => !u.done && !(u.e.runner && u.e.runner.you)).sort((a, b) => b.p - a.p)[0];
         if (front && (!leader || front.e !== leader.e)) label(front, A.shortName(front.e.runner), school.primary);
         if (leader && leaderP < 1) label(leader, `Leader: ${A.shortName(leader.e.runner)}`, '#1A2431');
       }
@@ -512,6 +564,19 @@
     },
 
     updateSide() {
+      // Before the gun every runner is tied at 0%, and sorting would fall back
+      // to the simulated finishing order, leaking the final scores.
+      if (this.phase === 'marks') {
+        U.clear(this.teamList);
+        this.teamList.appendChild(h('li', null, h('span'), h('span', null, 'Scores post after the gun'), h('span')));
+        U.clear(this.userList);
+        // Lineup order, not the simulated finish order.
+        const mine = this.teams.user ? this.teams.user.runners : [];
+        if (!mine.length) this.userList.appendChild(h('li', null, h('span'), h('span', null, 'No runners in this race'), h('span')));
+        mine.forEach((a) => this.userList.appendChild(h('li', { class: a.you ? 'is-you' : '' },
+          h('span', { class: 'pos' }, '—'), h('span', null, A.shortName(a), this.planTag(a)), h('span'))));
+        return;
+      }
       const ord = this.order();
       const scores = this.liveScores(ord);
       U.clear(this.teamList);
@@ -522,7 +587,7 @@
         const team = this.teams[s.id];
         this.teamList.appendChild(h('li', { class: s.id === 'user' ? 'is-user' : '' },
           h('span', { class: 'pos' }, String(scores.indexOf(s) + 1)),
-          h('span', null, ui.teamChip(team.primary, team.accent), team.short),
+          h('span', null, ui.teamMark(team), team.short),
           h('span', null, s.n < 5 ? `${s.score}*` : String(s.score))));
       });
       if (!top.length) this.teamList.appendChild(h('li', null, h('span'), h('span', null, 'Scores post after the gun'), h('span')));
@@ -534,11 +599,19 @@
       }
       mine.forEach((o) => {
         const status = o.e.dnf && o.p >= o.e.dnfAt ? 'DNF' : o.done ? U.formatTime(o.e.time) : this.phase === 'marks' ? '' : `${Math.round(o.p * 100)}%`;
-        this.userList.appendChild(h('li', null,
+        this.userList.appendChild(h('li', { class: o.e.runner.you ? 'is-you' : '' },
           h('span', { class: 'pos' }, o.e.dnf && o.p >= o.e.dnfAt ? '—' : String(o.pos)),
-          h('span', null, A.shortName(o.e.runner)),
+          h('span', null, A.shortName(o.e.runner), this.planTag(o.e.runner)),
           h('span', null, status)));
       });
+    },
+
+    // A runner's own race plan, when it differs from the team's.
+    planTag(a) {
+      const team = this.teams.user;
+      const own = team && team.plans && team.plans[a.id];
+      if (!own || own === 'team' || !R.PLANS[own]) return null;
+      return h('span', { class: 'race__plan' }, R.PLANS[own].short);
     },
 
     legend() {

@@ -19,7 +19,8 @@
     mnt: 'Mental toughness rating',
     pot: 'Potential grade',
     yr: 'Class year',
-    pr: 'Personal record'
+    pr: 'Personal record',
+    ftg: 'Fatigue'
   };
   A.HELP = {
     ovr: 'Weighted blend of every rating. Endurance counts most.',
@@ -32,7 +33,8 @@
     mnt: 'Race-to-race consistency. Low mental means more bad days.',
     pot: 'How much this runner grows each offseason. A is elite growth.',
     yr: 'Runners graduate after their senior year.',
-    pr: 'Best time this runner has posted for you.'
+    pr: 'Best time this runner has posted for you.',
+    ftg: 'Training and racing load, 0 to 100. Above 20 it slows a runner on race day, and high fatigue raises injury risk.'
   };
 
   A.YEAR_SHORT = ['FR', 'SO', 'JR', 'SR'];
@@ -113,6 +115,9 @@
       pot,
       ovr: 0,
       injury: 0,
+      fatigue: 0,
+      form: 0,
+      morale: 0,
       pr: null,
       career: { races: 0, wins: 0, top10: 0, aa: 0, best: null }
     };
@@ -126,13 +131,16 @@
   };
 
   A.fullName = (a) => `${a.first} ${a.last}`;
+  // Why a runner is out: "Sick" for an illness (from a text), else "Injured".
+  A.outWord = (a) => (a.illness ? 'Sick' : 'Injured');
   A.shortName = (a) => `${a.first[0]}. ${a.last}`;
 
   // Offseason growth. Returns a report row.
-  A.progress = function (a, rng = Math.random) {
+  // mult scales the summer's gains (hard difficulty grows runners slower).
+  A.progress = function (a, rng = Math.random, mult = 1) {
     const before = a.ovr;
     const [lo, hi] = POT_GAIN[a.pot] || POT_GAIN.C;
-    let gain = U.randFloat(lo, hi, rng);
+    let gain = U.randFloat(lo, hi, rng) * mult;
     if (a.ovr >= 88) gain *= 0.55;
     else if (a.ovr >= 80) gain *= 0.8;
     // A season lost to injury slows development.
@@ -150,7 +158,9 @@
   };
 
   // Lineup = depth chart order, skipping injured runners.
-  A.lineup = (roster, size = 7) => roster.filter((a) => a.injury <= 0).slice(0, size);
+  // ready: who can race (defaults to healthy now; the season code passes
+  // S.raceReady, which counts runners who heal by race day).
+  A.lineup = (roster, size = 7, ready = (a) => !(a.injury > 0)) => roster.filter(ready).slice(0, size);
 
   A.teamOvr = function (roster) {
     const top = roster.filter((a) => a.injury <= 0).map((a) => a.ovr).sort((x, y) => y - x).slice(0, 7);

@@ -9,7 +9,9 @@
   const A = XC.athletes;
   XC.screens = XC.screens || {};
 
-  const HI_COLS = ['yr', 'ovr', 'spd', 'end', 'hil', 'kck', 'iq', 'dur', 'mnt', 'pot', 'pr'];
+  const ALL_COLS = ['yr', 'ovr', 'spd', 'end', 'hil', 'kck', 'iq', 'dur', 'mnt', 'pot', 'pr', 'ftg'];
+  // Hard difficulty hides fatigue, so the FTG column goes too.
+  const cols = () => (XC.difficulty.shows(XC.state, 'condition') ? ALL_COLS : ALL_COLS.filter((c) => c !== 'ftg'));
   const MIN_ROSTER = 5;
 
   const view = { sel: 0, col: 'ovr', grabbed: false, dragFrom: null };
@@ -23,6 +25,7 @@
     if (key === 'ovr') return 'OVR';
     if (key === 'pot') return 'POT';
     if (key === 'pr') return 'PR';
+    if (key === 'ftg') return 'FTG';
     return A.LABELS[key];
   }
 
@@ -55,7 +58,9 @@
       wrap.appendChild(selected ? this.card(selected) : h('p', { class: 'empty' }, 'No runners on this roster.'));
 
       // Table
-      const lineupIds = new Set(A.lineup(roster).map((a) => a.id));
+      const ready = (a) => S.raceReady(state, a);
+      const lineupIds = new Set(A.lineup(roster, 7, ready).map((a) => a.id));
+      const HI_COLS = cols();
       const columns = ['#', 'Name', ...HI_COLS, 'Status'];
       const head = h('tr', null, columns.map((c) => {
         const key = HI_COLS.includes(c) ? c : null;
@@ -83,7 +88,8 @@
           A.STATS.map((k) => cell(k, String(a.stats[k]))),
           cell('pot', a.pot),
           cell('pr', a.pr ? U.formatTime(a.pr) : '—'),
-          h('td', null, a.injury > 0 ? h('span', { class: 'badge badge--warn' }, `Out ${a.injury}`) : racing ? 'Racing' : 'Reserve'));
+          HI_COLS.includes('ftg') ? cell('ftg', String(Math.round(a.fatigue || 0))) : null,
+          h('td', null, !ready(a) ? h('span', { class: 'badge badge--warn', title: ui.injuryText(state, a) }, `${a.illness ? 'Sick' : 'Out'} ${ui.weeksText(a.injury)}`) : racing ? 'Racing' : 'Reserve'));
         tr.addEventListener('click', () => this.select(i));
         tr.addEventListener('dragstart', (e) => {
           view.dragFrom = i;
@@ -129,12 +135,12 @@
         actions.appendChild(ui.button(`Start ${S.yearOf(state.season + 1)} season`, () => this.finishCuts(), { variant: 'primary', key: 'Enter' }));
       }
 
-      const injuredInTop = roster.slice(0, 7).filter((a) => a.injury > 0).length;
+      const injuredInTop = roster.slice(0, 7).filter((a) => !S.raceReady(state, a)).length;
       wrap.appendChild(h('div', { class: 'depth__footer' },
         h('div', null,
-          ui.meter(count / S.ROSTER_CAP, `Roster spots used: ${count} of ${S.ROSTER_CAP}`),
+          ui.meter(Math.min(1, count / S.rosterCap(state, XC.activeSquad)), `Roster spots used: ${count} of ${S.rosterCap(state, XC.activeSquad)}`),
           h('p', { class: 'meter-label' },
-            h('span', null, `Roster spots ${count} / ${S.ROSTER_CAP}`),
+            h('span', null, `Roster spots ${count} / ${S.rosterCap(state, XC.activeSquad)}`),
             h('span', null, `Team OVR ${A.teamOvr(roster)}`))),
         actions,
         h('p', { class: 'depth__tip' },
@@ -149,13 +155,16 @@
 
     card(a) {
       const state = XC.state;
-      const lineup = A.lineup(this.roster());
+      const condition = XC.difficulty.shows(state, 'condition');
+      const lineup = A.lineup(this.roster(), 7, (x) => S.raceReady(state, x));
       const racing = lineup.some((x) => x.id === a.id);
       const badges = [
         h('span', { class: 'badge badge--hi' }, racing ? `Racing, slot ${lineup.findIndex((x) => x.id === a.id) + 1}` : 'Reserve'),
         h('span', { class: 'badge badge--line' }, A.ARCHETYPE_LABEL[a.archetype] || 'All-rounder'),
+        h('span', { class: `badge spec spec--${XC.track.specialtyKey(a)}` }, `Track: ${XC.track.specialty(a).label}`),
         a.transfer ? h('span', { class: 'badge badge--line' }, 'Transfer') : null,
-        a.injury > 0 ? h('span', { class: 'badge badge--warn' }, `Injured, out ${a.injury} meet${a.injury > 1 ? 's' : ''}`) : null
+        a.injury > 0 ? h('span', { class: 'badge badge--warn' }, ui.injuryText(state, a)) : null,
+        condition && (a.fatigue || 0) >= 40 ? h('span', { class: 'badge badge--warn' }, XC.training.fatigueLabel(a.fatigue)) : null
       ];
       return h('section', { class: 'player-card', 'aria-label': `Selected runner ${A.fullName(a)}` },
         h('div', { class: 'player-card__art' }, ui.crest(state.school), ui.portrait(a)),
@@ -167,8 +176,16 @@
             h('span', null, 'From ', h('b', null, a.hometown)),
             h('span', null, 'PR ', h('b', null, a.pr ? U.formatTime(a.pr) : 'None yet')),
             h('span', null, 'Potential ', h('b', null, a.pot)),
-            h('span', null, 'Races ', h('b', null, String(a.career.races)))),
-          h('div', { class: 'player-card__badges' }, badges)),
+            h('span', null, 'Races ', h('b', null, String(a.career.races))),
+            condition ? h('span', null, 'Fatigue ', h('b', null, `${Math.round(a.fatigue || 0)} (${XC.training.fatigueLabel(a.fatigue || 0).toLowerCase()})`)) : null,
+            condition ? h('span', null, 'Form ', h('b', null, U.signed(a.form || 0, 1))) : null,
+            condition ? h('span', null, 'Morale ', h('b', null, XC.texts.moraleLabel(a.morale || 0))) : null,
+            // Track PRs, best event first.
+            ...Object.keys(XC.track.EVENTS).filter((ev) => a.tpr && a.tpr[ev]).map((ev) => h('span', null,
+              `${XC.track.SEASONS[XC.track.EVENTS[ev].season].short} ${XC.track.EVENTS[ev].short} `, h('b', null, XC.track.fmt(a.tpr[ev]))))),
+          h('div', { class: 'player-card__badges' }, badges,
+            // Generated runners' looks can be changed; real athletes keep their photos.
+            a.real ? null : ui.button('Edit look', () => XC.go('look', { id: a.id, back: this.params }), { variant: 'ghost', size: 'small', attrs: { 'data-nav': '' } }))),
         h('div', { class: 'player-card__ovr' },
           h('span', { class: 'player-card__ovr-num' }, String(a.ovr)),
           h('span', { class: 'player-card__ovr-label' }, 'OVR')));
@@ -207,7 +224,8 @@
 
     autoReorder() {
       const roster = this.roster();
-      roster.sort((a, b) => (a.injury > 0) - (b.injury > 0) || b.ovr - a.ovr);
+      const out = (a) => !S.raceReady(XC.state, a);
+      roster.sort((a, b) => out(a) - out(b) || b.ovr - a.ovr);
       view.sel = 0;
       XC.audio.select();
       XC.save();
@@ -255,14 +273,14 @@
 
     legend(params) {
       const items = [
-        { key: 'Enter', label: 'Move runner', action: () => this.toggleGrab() },
+        { key: 'Enter', label: 'Move runner', keyboardOnly: true, action: () => this.toggleGrab() },
         { key: 'R', label: 'Auto reorder', action: () => this.autoReorder() }
       ];
       if (XC.state && cutAllowed(XC.state)) items.push({ key: 'X', label: 'Cut', action: () => this.cut() });
       if (XC.state && params && params.mode === 'cut' && XC.state.phase === 'cut') {
         items.push({ key: 'Shift Enter', label: 'Start season', action: () => this.finishCuts() });
       }
-      if (XC.state && XC.state.programs.length > 1) items.push({ key: 'Q E', label: 'Squad', action: () => XC.setSquad(XC.activeSquad === 'M' ? 'W' : 'M') });
+      if (XC.state && XC.state.programs.length > 1) items.push({ key: 'Q E', label: 'Squad', keyboardOnly: true, action: () => XC.setSquad(XC.activeSquad === 'M' ? 'W' : 'M') });
       items.push({ key: 'Esc', label: 'Back', action: () => this.back(params) });
       return items;
     },
@@ -284,6 +302,7 @@
         return true;
       }
       if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        const HI_COLS = cols();
         const idx = HI_COLS.indexOf(view.col);
         view.col = HI_COLS[(idx + (key === 'ArrowRight' ? 1 : -1) + HI_COLS.length) % HI_COLS.length];
         XC.audio.nav();
@@ -318,6 +337,7 @@
       const from = params && params.from;
       if (from === 'meet') XC.go('meet');
       else if (from === 'wheel') XC.go('wheel');
+      else if (from === 'recruit') XC.go('recruit');
       else XC.go('hub');
     }
   };

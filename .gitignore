@@ -1,1 +1,7 @@
 .DS_Store
+.wrangler
+proto/tools/cache/
+.claude/settings.local.json
+
+# Local only: names of WashU runners who are not in the game.
+HIDDEN_ROSTER.md
