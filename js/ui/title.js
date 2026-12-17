@@ -15,6 +15,10 @@
   // sentences) and keep the list to six.
   const CHANGELOG = [
     {
+      date: 'Dec 17, 2026',
+      text: 'Fixes from play testers: in career mode, race day now shows the lineup you’ll actually run in, so making the top seven says varsity. Track races have real passing too: front-runners go out hard and fade, and kickers close late.'
+    },
+    {
       date: 'Dec 16, 2026',
       text: 'Career mode at WashU can now start as a real runner: pick anyone on the men’s or women’s roster and play out the rest of their career with their real ratings, class year and photo.'
     },
@@ -33,10 +37,6 @@
     {
       date: 'Dec 7, 2026',
       text: 'Real home courses now cover every conference. 106 schools race on the course they really host on, and 59 of those are traced from the official map: Carleton, St. Olaf, Kenyon, Calvin, Rowan, Berry and dozens more.'
-    },
-    {
-      date: 'Nov 24, 2026',
-      text: 'Every upgrade on the Facilities screen now has its own cartoon: a training room, a track, bleachers and a championship finish arch, in your team colors. Each one stays faded until you build it.'
     }
   ];
 
