@@ -188,6 +188,13 @@
     return roster.sort((a, b) => b.ovr - a.ovr);
   }
 
+  // A school's real starting roster for a squad, exactly as a new save
+  // builds it (career mode lists it to play as a real runner), or null.
+  S.realRosterFor = function (school, squad) {
+    const rows = school && XC.rosters && XC.rosters.forSchool(school.id, squad);
+    return rows ? realRoster(squad, rows, school) : null;
+  };
+
   /* ---------- Injury time (weeks) ---------- */
 
   // Can this runner race the current meet? Injuries are in weeks, so a

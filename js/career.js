@@ -178,37 +178,52 @@
       tutorial: !!opts.tutorial
     });
     state.mode = 'career';
-    const type = CR.TYPES[opts.type] ? opts.type : 'recruit';
-    const kind = CR.TYPES[type];
     const roster = state.squads[sq].roster;
-
-    // Starting OVR, from where this team's runners sit.
-    const ovrs = roster.map((a) => a.ovr).sort((x, y) => y - x);
-    const at = (i) => ovrs[U.clamp(i, 0, ovrs.length - 1)];
-    let ovr;
-    if (type === 'blue') ovr = Math.max(72, Math.round(U.avg([at(0), at(1), at(2)])) - 1);
-    else if (type === 'recruit') ovr = Math.max(60, at(6) - 1);
-    else ovr = U.clamp(at(ovrs.length - 3) - 3, 45, 70);
-
-    const focus = CR.FOCUS[opts.focus] ? opts.focus : '5k';
-    const used = new Set(roster.map((a) => a.num));
-    const you = A.create({
-      person: { first: opts.first, last: opts.last, hometown: opts.hometown || XC.places.hometown(rng, school), photo: null },
-      year: 1, ovr, pot: kind.pot, rng, usedNumbers: used
-    });
     const pers = CR.PERSONALITIES[opts.personality] || null;
-    // Shape the ratings until the track specialty they add up to matches the
-    // focus you picked, so a 5000 runner doesn't read as an 800 runner.
-    for (let tries = 0; tries < 60; tries++) {
-      const shaped = A.shapeStats(ovr, rng, CR.FOCUS[focus].archetype);
-      you.stats = shaped.stats;
-      you.archetype = shaped.archetype;
-      if (pers && pers.stats) Object.entries(pers.stats).forEach(([k, d]) => addStat(you, k, d));
-      // A walk-on has something to prove.
-      if (type === 'walkon') addStat(you, 'mnt', 3);
-      if (TR().specialtyKey(you) === focus) break;
+
+    // Playing as a real runner: they're already on the roster, with their
+    // own ratings, class year and photo. Where they sit on the depth chart
+    // decides how the coach sees them.
+    const real = opts.realName ? roster.find((a) => a.real && A.fullName(a) === opts.realName) : null;
+    let type;
+    let focus;
+    let you;
+    if (real) {
+      you = real;
+      const rank = roster.indexOf(real);
+      type = rank < 3 ? 'blue' : rank < 7 ? 'recruit' : 'walkon';
+      focus = TR().specialtyKey(you);
+    } else {
+      type = CR.TYPES[opts.type] ? opts.type : 'recruit';
+      const kind = CR.TYPES[type];
+      // Starting OVR, from where this team's runners sit.
+      const ovrs = roster.map((a) => a.ovr).sort((x, y) => y - x);
+      const at = (i) => ovrs[U.clamp(i, 0, ovrs.length - 1)];
+      let ovr;
+      if (type === 'blue') ovr = Math.max(72, Math.round(U.avg([at(0), at(1), at(2)])) - 1);
+      else if (type === 'recruit') ovr = Math.max(60, at(6) - 1);
+      else ovr = U.clamp(at(ovrs.length - 3) - 3, 45, 70);
+
+      focus = CR.FOCUS[opts.focus] ? opts.focus : '5k';
+      const used = new Set(roster.map((a) => a.num));
+      you = A.create({
+        person: { first: opts.first, last: opts.last, hometown: opts.hometown || XC.places.hometown(rng, school), photo: null },
+        year: 1, ovr, pot: kind.pot, rng, usedNumbers: used
+      });
+      // Shape the ratings until the track specialty they add up to matches the
+      // focus you picked, so a 5000 runner doesn't read as an 800 runner.
+      for (let tries = 0; tries < 60; tries++) {
+        const shaped = A.shapeStats(ovr, rng, CR.FOCUS[focus].archetype);
+        you.stats = shaped.stats;
+        you.archetype = shaped.archetype;
+        if (pers && pers.stats) Object.entries(pers.stats).forEach(([k, d]) => addStat(you, k, d));
+        // A walk-on has something to prove.
+        if (type === 'walkon') addStat(you, 'mnt', 3);
+        if (TR().specialtyKey(you) === focus) break;
+      }
+      A.refresh(you);
     }
-    A.refresh(you);
+    const kind = CR.TYPES[type];
     // Your number: if a teammate wears it, they switch.
     const num = U.clamp(Math.round(Number(opts.number) || you.num), 0, 99);
     const holder = roster.find((a) => a.num === num);
@@ -220,10 +235,13 @@
     you.morale = 1;
     you.tpr = {};
     you.events = { indoor: CR.FOCUS[focus].events.indoor.slice(), outdoor: CR.FOCUS[focus].events.outdoor.slice() };
-    you.look = opts.look || XC.looks.generate(you.id, sq);
+    // Real runners keep their photo; everyone else gets a look.
+    if (!you.real) you.look = opts.look || XC.looks.generate(you.id, sq);
     you.base = XC.training.baseOf(you);
-    roster.push(you);
+    if (!real) roster.push(you);
     roster.sort((x, y) => y.ovr - x.ovr);
+    // A returning runner already knows the coach and the team.
+    const years = you.year - 1;
     // Keep room for a recruiting class.
     state.rosterCap = state.rosterCap || {};
     state.rosterCap[sq] = Math.max(S().rosterCap(state, sq), roster.length + 5);
@@ -234,6 +252,8 @@
       id: you.id,
       sq,
       type,
+      real: !!real,
+      startYear: you.year,
       profile: {
         nickname: (opts.nickname || '').trim(),
         highSchool: (opts.highSchool || '').trim() || 'Central High School',
@@ -247,12 +267,13 @@
         dream: (opts.dream || '').trim()
       },
       coach: { first: coachPerson.first, last: coachPerson.last, style: U.pick(Object.keys(CR.COACH_STYLES), rng) },
-      trust: kind.trust,
+      // A real runner's trust follows their place on the depth chart.
+      trust: U.clamp(Math.round((real ? U.clamp(64 - roster.indexOf(you) * 1.1, 34, 64) : kind.trust) + years * 5), 0, 100),
       gpa: U.round(U.clamp(3.25 + ((pers && pers.gpa) || 0) + U.gauss(0, 0.08, rng), 2.6, 3.9), 2),
       gpaHistory: [],
       study: 1,
-      bond: U.clamp(kind.bond + ((pers && pers.bond) || 0), 0, 100),
-      followers: kind.followers,
+      bond: U.clamp(kind.bond + years * 8 + ((pers && pers.bond) || 0), 0, 100),
+      followers: kind.followers + years * 60,
       captain: false,
       rivalId: null,
       roommateId: null,
@@ -271,6 +292,19 @@
     };
     pickPeople(state, rng);
     const c = state.career;
+    if (real) {
+      log(state, 'start', `Started your career at ${school.name} as ${A.fullName(you)}, a ${A.yearLong(you.year).toLowerCase()}. Wearing #${you.num}.`);
+      coachSays(state, voice(state, years ? {
+        oldschool: `Welcome back, ${you.first}. Same rules as last year. Practice is at 7.`,
+        players: `${you.first}! Good to have you back. Text me anytime this year.`,
+        numbers: `Welcome back, ${you.first}. I have your numbers from last year. Let’s beat them.`
+      } : {
+        oldschool: `Welcome to ${school.short}, ${you.first}. Practice is at 7. Early is on time.`,
+        players: `Welcome to the family, ${you.first}! Text me anytime. How you feel matters to me.`,
+        numbers: `Welcome, ${you.first}. I’ll be tracking every split. Be honest with me about how you feel and the numbers will take care of themselves.`
+      }));
+      return state;
+    }
     log(state, 'start', `Signed with ${school.name} as a ${kind.label.toLowerCase()}. Wearing #${you.num}.`);
     coachSays(state, voice(state, {
       oldschool: `Welcome to ${school.short}, ${you.first}. Practice is at 7. Early is on time.`,

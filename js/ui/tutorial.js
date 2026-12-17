@@ -122,7 +122,7 @@
       { title: 'Season goals', text: 'Pick a goal each season: a reach, a stretch or a moonshot. Hitting it earns the coach’s trust and followers; missing stings a little.', target: '.career-goal' },
       { title: 'Your numbers', text: 'Coach trust decides close lineup calls and whether the coach says yes to you. GPA under 2.0 makes you ineligible. Team bond keeps your spirits up and can make you captain. Followers grow when you race well.', target: '.career-meters' },
       { title: 'Your phone', text: 'Teammates text you about parties, study nights, extra miles and more. Your replies change your fatigue, form, morale, grades and friendships. You can text the coach too.', target: '.career-tile--phone' },
-      { title: 'How a year goes', text: 'Cross country in the fall, then indoor and outdoor track. Over the summer you pick a training plan and grow. After four years you graduate and see your legacy.' }
+      { title: 'How a year goes', text: 'Cross country in the fall, then indoor and outdoor track. Over the summer you pick a training plan and grow. After senior year you graduate and see your legacy.' }
     ],
     'career:phone': [
       { title: 'Texts', text: 'Each week brings a few texts. Unanswered ones lapse when the week ends, and some people notice. Party choices can feel great and cost you on race day; studying protects your GPA before exams.' },

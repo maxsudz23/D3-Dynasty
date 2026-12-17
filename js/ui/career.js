@@ -39,8 +39,9 @@
       options.map((o) => {
         const input = h('input', { type: 'radio', class: 'choice-card__input', name, value: o.value, checked: current === o.value, disabled: !!o.disabled });
         input.addEventListener('change', () => onPick(o.value));
-        return h('label', { class: `choice-card${o.disabled ? ' is-disabled' : ''}` },
+        return h('label', { class: `choice-card${o.art ? ' choice-card--art' : ''}${o.disabled ? ' is-disabled' : ''}` },
           input,
+          o.art || null,
           h('span', { class: 'choice-card__body' },
             h('span', { class: 'choice-card__title' }, o.title),
             o.note ? h('span', { class: 'choice-card__note' }, o.note) : null,
@@ -60,7 +61,7 @@
     const a = CR.you(state);
     const c = state.career;
     const badges = [
-      h('span', { class: 'badge badge--hi' }, CR.TYPES[c.type].short),
+      h('span', { class: 'badge badge--hi' }, c.real ? `${state.school.short} roster` : CR.TYPES[c.type].short),
       c.captain ? h('span', { class: 'badge badge--good' }, 'Captain') : null,
       h('span', { class: `badge spec spec--${TR.specialtyKey(a)}` }, `Track: ${TR.specialty(a).label}`),
       a.benched ? h('span', { class: 'badge badge--warn' }, 'Ineligible') : null,
@@ -123,7 +124,9 @@
   const cf = {
     first: '', last: '', nickname: '', squad: 'M', type: 'recruit', schoolId: null, query: '',
     focus: '5k', hometown: '', highSchool: '', major: 'undecided', number: '', personality: 'grinder',
-    ritual: CR.RITUALS[0], song: '', motto: '', dream: '', tutorial: true
+    ritual: CR.RITUALS[0], song: '', motto: '', dream: '', tutorial: true,
+    // Playing as a real runner on a real roster (WashU): their full name.
+    realName: ''
   };
 
   XC.screens.careersetup = {
@@ -133,8 +136,52 @@
       this.root = root;
       if (!cf.hometown) cf.hometown = XC.places.hometown(Math.random, null);
       if (cf.number === '') cf.number = String(U.randInt(1, 99));
+      this.draw();
+    },
+
+    // The school's real roster for the chosen team, when it has one.
+    realRoster() {
+      const school = cf.schoolId ? XC.schools.byId(cf.schoolId) : null;
+      if (!school) return null;
+      const key = `${school.id}|${cf.squad}`;
+      if (this.realKey !== key) {
+        this.realKey = key;
+        this.realList = S.realRosterFor(school, cf.squad);
+      }
+      return this.realList;
+    },
+
+    realRunner() {
+      const list = cf.realName ? this.realRoster() : null;
+      return (list && list.find((a) => A.fullName(a) === cf.realName)) || null;
+    },
+
+    // Redraw the whole form (when panels come or go), keeping the scroll
+    // position and the focused choice.
+    redraw() {
+      const active = document.activeElement;
+      const focusKey = active && active.name ? `${active.name}|${active.value}` : null;
+      const y = window.scrollY;
+      U.clear(this.root);
+      this.draw();
+      window.scrollTo(0, y);
+      if (focusKey) {
+        const [name, value] = focusKey.split('|');
+        const el = Array.from(this.root.querySelectorAll(`input[name="${name}"]`)).find((x) => x.value === value);
+        if (el) el.focus({ preventScroll: true });
+      }
+    },
+
+    draw() {
+      const root = this.root;
       const school = cf.schoolId ? XC.schools.byId(cf.schoolId) : null;
       if (school) ui.setTheme(school.primary, school.accent, school);
+      const realList = this.realRoster();
+      if (!realList) cf.realName = '';
+      const real = this.realRunner();
+      if (!real) cf.realName = '';
+      let n = 0;
+      const num = (title) => `${++n}. ${title}`;
 
       const text = (key, id, attrs = {}) => {
         const input = h('input', Object.assign({ class: 'input', id, type: 'text', value: cf[key] }, attrs));
@@ -147,6 +194,7 @@
         return el;
       };
 
+      // Where you run: team, then school.
       const squad = h('fieldset', { class: 'segmented' },
         h('legend', null, 'Team'),
         h('div', { class: 'segmented__options' }, [['M', 'Men’s'], ['W', 'Women’s']].map(([value, label]) => {
@@ -155,43 +203,69 @@
             cf.squad = value;
             const s = cf.schoolId && XC.schools.byId(cf.schoolId);
             if (s && !XC.schools.offers(s, value)) { cf.schoolId = null; ui.setTheme(); }
+            cf.realName = '';
             XC.audio.nav();
-            this.renderList();
-            this.updatePreview();
+            this.redraw();
           });
           return h('label', { class: 'segmented__option' }, input, h('span', null, label));
         })));
+      const search = h('input', { class: 'input', type: 'search', placeholder: 'Search by school, mascot or conference', value: cf.query, 'aria-label': 'Search schools', 'data-autofocus': '' });
+      search.addEventListener('input', () => { cf.query = search.value; this.renderList(); });
+      this.list = h('ul', { class: 'school-list', 'aria-label': 'Division III programs' });
+      const schoolPanel = ui.panel(num('Where you run'), h('div', { class: 'stack' }, squad, search, this.list), { aside: 'Every D3 program' });
+
+      // Who you play: a new runner, or someone on the real roster.
+      let realPanel = null;
+      if (realList) {
+        const options = [{ value: '', title: 'A new runner', note: 'Create your own blue chip, recruit or walk-on, starting as a freshman.' }]
+          .concat(realList.map((a, i) => {
+            const out = XC.rosters.injuryFor(school.id, cf.squad, a.first, a.last);
+            return {
+              value: A.fullName(a),
+              title: A.fullName(a),
+              note: `${A.yearLong(a.year)} · ${a.hometown}`,
+              art: ui.portrait(a, 'sm'),
+              extra: h('span', { class: 'choice-card__facts' }, `${a.ovr} OVR · #${i + 1} on the team · ${TR.specialty(a).label}${out > 0 ? ` · Injured, ${out >= 6 ? 'out for the first season' : `misses ${out} meet${out === 1 ? '' : 's'}`}` : ''}`)
+            };
+          }));
+        const cards = radioCards('career-real', 'Who you play', options, cf.realName, (v) => { cf.realName = v; XC.audio.nav(); this.redraw(); }, 'choice-cards--roster choice-cards--quiet');
+        realPanel = ui.panel(num('Who you play'), h('div', { class: 'stack' },
+          h('p', { class: 'muted' }, `${school.short} has its real ${cf.squad === 'W' ? 'women’s' : 'men’s'} roster. Play as one of them, with their ratings, class year and photo, or make your own runner.`),
+          cards), { aside: `${realList.length} runners` });
+      }
 
       const number = h('input', { class: 'input input--short', id: 'cs-number', type: 'number', min: '0', max: '99', inputmode: 'numeric', value: cf.number });
       number.addEventListener('input', () => { cf.number = number.value; this.updatePreview(); });
+      const major = field('cs-major', 'Major', select('major', 'cs-major', CR.MAJORS.map((m) => [m.id, m.label])), 'Harder majors have harder exams.');
+      const who = real
+        ? ui.panel(num('About you'), h('div', { class: 'stack' },
+          h('p', { class: 'muted' }, `Your name, hometown, class year and ratings come from the ${school.short} roster. The rest is up to you.`),
+          h('div', { class: 'career-form-grid' },
+            field('cs-nick', 'Nickname (optional)', text('nickname', 'cs-nick', { maxlength: '16', placeholder: 'Flash' })),
+            field('cs-number', 'Jersey number', number),
+            field('cs-hs', 'High school', text('highSchool', 'cs-hs', { maxlength: '36', placeholder: 'Central High School' })),
+            major)))
+        : ui.panel(num('Who you are'), h('div', { class: 'career-form-grid' },
+          field('cs-first', 'First name', text('first', 'cs-first', { maxlength: '18', autocomplete: 'given-name', required: true })),
+          field('cs-last', 'Last name', text('last', 'cs-last', { maxlength: '20', autocomplete: 'family-name', required: true })),
+          field('cs-nick', 'Nickname (optional)', text('nickname', 'cs-nick', { maxlength: '16', placeholder: 'Flash' })),
+          field('cs-number', 'Jersey number', number),
+          field('cs-home', 'Hometown', text('hometown', 'cs-home', { maxlength: '32', placeholder: 'City, ST' })),
+          field('cs-hs', 'High school', text('highSchool', 'cs-hs', { maxlength: '36', placeholder: 'Central High School' })),
+          major));
 
-      const who = ui.panel('1. Who you are', h('div', { class: 'career-form-grid' },
-        field('cs-first', 'First name', text('first', 'cs-first', { maxlength: '18', autocomplete: 'given-name', required: true, 'data-autofocus': '' })),
-        field('cs-last', 'Last name', text('last', 'cs-last', { maxlength: '20', autocomplete: 'family-name', required: true })),
-        field('cs-nick', 'Nickname (optional)', text('nickname', 'cs-nick', { maxlength: '16', placeholder: 'Flash' })),
-        field('cs-number', 'Jersey number', number),
-        field('cs-home', 'Hometown', text('hometown', 'cs-home', { maxlength: '32', placeholder: 'City, ST' })),
-        field('cs-hs', 'High school', text('highSchool', 'cs-hs', { maxlength: '36', placeholder: 'Central High School' })),
-        field('cs-major', 'Major', select('major', 'cs-major', CR.MAJORS.map((m) => [m.id, m.label])), 'Harder majors have harder exams.'),
-        squad));
-
-      const typeCards = radioCards('career-type', '2. How you got here', Object.entries(CR.TYPES).map(([value, t]) => ({
+      const typePanel = real ? null : ui.panel(num('How you got here'), radioCards('career-type', 'How you got here', Object.entries(CR.TYPES).map(([value, t]) => ({
         value, title: t.label, note: t.note,
         extra: h('span', { class: 'choice-card__facts' }, `Potential ${t.pot} · Coach trust ${t.trust}`)
-      })), cf.type, (v) => { cf.type = v; XC.audio.nav(); this.updatePreview(); }, 'choice-cards--three choice-cards--quiet');
+      })), cf.type, (v) => { cf.type = v; XC.audio.nav(); this.updatePreview(); }, 'choice-cards--three choice-cards--quiet'));
 
-      const search = h('input', { class: 'input', type: 'search', placeholder: 'Search by school, mascot or conference', value: cf.query, 'aria-label': 'Search schools' });
-      search.addEventListener('input', () => { cf.query = search.value; this.renderList(); });
-      this.list = h('ul', { class: 'school-list', 'aria-label': 'Division III programs' });
-      const schoolPanel = ui.panel('3. Where you run', h('div', { class: 'stack' }, search, this.list), { aside: 'Every D3 program' });
-
-      const focusCards = radioCards('career-focus', '4. Your track focus', Object.entries(CR.FOCUS).map(([value, f]) => ({
+      const focusPanel = real ? null : ui.panel(num('Your track focus'), radioCards('career-focus', 'Your track focus', Object.entries(CR.FOCUS).map(([value, f]) => ({
         value, title: f.label, note: f.note,
         extra: h('span', { class: 'choice-card__facts' }, `Indoor: ${f.events.indoor.map((e) => TR.EVENTS[e].short).join(', ')} · Outdoor: ${f.events.outdoor.map((e) => TR.EVENTS[e].short).join(', ')}`)
-      })), cf.focus, (v) => { cf.focus = v; XC.audio.nav(); this.updatePreview(); }, 'choice-cards--five choice-cards--quiet');
+      })), cf.focus, (v) => { cf.focus = v; XC.audio.nav(); this.updatePreview(); }, 'choice-cards--five choice-cards--quiet'), { aside: 'Shapes your ratings and default events' });
 
       this.persNote = h('p', { class: 'field__hint' });
-      const persona = ui.panel('5. Race-day you', h('div', { class: 'career-form-grid' },
+      const persona = ui.panel(num('Race-day you'), h('div', { class: 'career-form-grid' },
         h('div', { class: 'field' },
           h('label', { class: 'field__label', for: 'cs-pers' }, 'Personality'),
           select('personality', 'cs-pers', Object.entries(CR.PERSONALITIES).map(([k, p]) => [k, p.label])),
@@ -213,7 +287,7 @@
 
       root.appendChild(h('div', { class: 'setup career-setup' },
         h('form', { class: 'setup__form', novalidate: true, on: { submit: (e) => { e.preventDefault(); this.start(); } } },
-          who, ui.panel('2. How you got here', typeCards), schoolPanel, ui.panel('4. Your track focus', focusCards, { aside: 'Shapes your ratings and default events' }), persona),
+          schoolPanel, realPanel, who, typePanel, focusPanel, persona),
         h('div', { class: 'stack' }, this.preview)));
       this.renderList();
       this.redrawNotes();
@@ -221,7 +295,9 @@
     },
 
     redrawNotes() {
-      if (this.persNote) this.persNote.textContent = CR.PERSONALITIES[cf.personality].note;
+      if (!this.persNote) return;
+      const p = CR.PERSONALITIES[cf.personality];
+      this.persNote.textContent = cf.realName && p.stats ? `${p.note} Real runners keep their ratings, so for you it’s just flavor.` : p.note;
     },
 
     renderList() {
@@ -235,21 +311,31 @@
         const chip = h('span', { class: 'school-option__chip', 'aria-hidden': 'true' });
         chip.style.setProperty('--chip-a', s.primary);
         chip.style.setProperty('--chip-b', s.accent);
+        const realRows = XC.rosters && XC.rosters.forSchool(s.id, cf.squad);
         this.list.appendChild(h('li', null, h('button', {
           type: 'button', class: 'school-option', 'aria-pressed': String(cf.schoolId === s.id), dataset: { id: s.id },
           on: { click: () => this.pick(s.id) }
         }, chip, h('span', null,
           h('span', { class: 'school-option__name' }, s.name),
-          h('span', { class: 'school-option__meta' }, h('span', null, s.mascot), h('span', null, s.conf), h('span', null, s.region))),
+          h('span', { class: 'school-option__meta' }, h('span', null, s.mascot), h('span', null, s.conf), h('span', null, s.region),
+            realRows ? h('span', { class: 'school-option__real' }, 'Real roster') : null)),
         h('span'))));
       });
     },
 
     pick(id) {
+      const hadReal = !!this.realRoster();
       cf.schoolId = id;
+      cf.realName = '';
       const s = XC.schools.byId(id);
       ui.setTheme(s.primary, s.accent, s);
       XC.audio.select();
+      if (hadReal || this.realRoster()) {
+        this.redraw();
+        const btn = this.root.querySelector(`.school-option[data-id="${id}"]`);
+        if (btn) btn.focus({ preventScroll: true });
+        return;
+      }
       this.error.textContent = '';
       this.list.querySelectorAll('.school-option').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
       this.updatePreview();
@@ -261,36 +347,43 @@
       U.clear(p);
       const school = cf.schoolId ? XC.schools.byId(cf.schoolId) : null;
       const shown = school || { name: 'Pick a school', short: 'XC', primary: '#2E4A6B', accent: '#E0A526' };
-      const name = `${cf.first.trim() || 'First'}${cf.nickname.trim() ? ` “${cf.nickname.trim()}”` : ''} ${cf.last.trim() || 'Last'}`;
-      p.appendChild(h('div', { class: 'preview-card__band' }, ui.crest(shown)));
+      const real = this.realRunner();
+      const first = real ? real.first : cf.first.trim() || 'First';
+      const last = real ? real.last : cf.last.trim() || 'Last';
+      const name = `${first}${cf.nickname.trim() ? ` “${cf.nickname.trim()}”` : ''} ${last}`;
+      p.appendChild(h('div', { class: 'preview-card__band' }, real ? ui.portrait(real, 'lg') : ui.crest(shown)));
+      const majorLabel = (CR.MAJORS.find((m) => m.id === cf.major) || {}).label || '';
+      const facts = real
+        ? [['School', school.name], ['Team', cf.squad === 'W' ? 'Women’s' : 'Men’s'], ['Class', A.yearLong(real.year)], ['Rating', `${real.ovr} OVR`],
+          ['Track', TR.specialty(real).label], ['Number', `#${cf.number || '?'}`], ['Major', majorLabel], ['From', real.hometown]]
+        : [['School', school ? school.name : 'Not picked'], ['Team', cf.squad === 'W' ? 'Women’s' : 'Men’s'], ['Signed as', CR.TYPES[cf.type].label],
+          ['Number', `#${cf.number || '?'}`], ['Track focus', CR.FOCUS[cf.focus].label], ['Major', majorLabel], ['From', cf.hometown || '—']];
+      const yearsLeft = real ? 5 - real.year : 4;
       p.appendChild(h('div', { class: 'preview-card__body on-dark' },
         h('p', { class: 'preview-card__school' }, name),
-        h('dl', { class: 'preview-card__facts' },
-          h('dt', null, 'School'), h('dd', null, school ? school.name : 'Not picked'),
-          h('dt', null, 'Team'), h('dd', null, cf.squad === 'W' ? 'Women’s' : 'Men’s'),
-          h('dt', null, 'Signed as'), h('dd', null, CR.TYPES[cf.type].label),
-          h('dt', null, 'Number'), h('dd', null, `#${cf.number || '?'}`),
-          h('dt', null, 'Track focus'), h('dd', null, CR.FOCUS[cf.focus].label),
-          h('dt', null, 'Major'), h('dd', null, (CR.MAJORS.find((m) => m.id === cf.major) || {}).label || ''),
-          h('dt', null, 'From'), h('dd', null, cf.hometown || '—')),
-        h('p', { class: 'muted' }, 'Next you’ll pick your look. Everything but your ratings can be changed later.'),
+        h('dl', { class: 'preview-card__facts' }, facts.flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
+        h('p', { class: 'muted' }, real
+          ? `You’ll play ${yearsLeft === 1 ? 'one season' : `${yearsLeft} seasons`}, through senior year. Their photo stays; everything but ratings can be changed later.`
+          : 'Next you’ll pick your look. Everything but your ratings can be changed later.'),
         this.error,
-        h('div', { class: 'actions' }, ui.button(school ? `Sign with ${school.short}` : 'Sign', () => this.start(), { variant: 'primary', size: 'big', key: 'Enter' }))));
+        h('div', { class: 'actions' }, ui.button(real ? `Play as ${real.first}` : school ? `Sign with ${school.short}` : 'Sign', () => this.start(), { variant: 'primary', size: 'big', key: 'Enter' }))));
     },
 
     async start() {
+      const real = this.realRunner();
       const first = cf.first.trim();
       const last = cf.last.trim();
       const school = cf.schoolId ? XC.schools.byId(cf.schoolId) : null;
-      if (!first || !last) {
-        this.error.textContent = 'Enter your first and last name.';
-        XC.audio.error();
-        document.getElementById(first ? 'cs-last' : 'cs-first').focus();
-        return;
-      }
       if (!school) {
         this.error.textContent = 'Pick a school to run for.';
         XC.audio.error();
+        return;
+      }
+      if (!real && (!first || !last)) {
+        this.error.textContent = 'Enter your first and last name.';
+        XC.audio.error();
+        const el = document.getElementById(first ? 'cs-last' : 'cs-first');
+        if (el) el.focus();
         return;
       }
       const old = XC.storage.loadCareer();
@@ -301,13 +394,16 @@
       const state = CR.newCareer({
         first, last, nickname: cf.nickname, squad: cf.squad, school, type: cf.type, focus: cf.focus,
         hometown: cf.hometown.trim(), highSchool: cf.highSchool, major: cf.major, number: cf.number === '' ? undefined : Number(cf.number),
-        personality: cf.personality, ritual: cf.ritual, song: cf.song, motto: cf.motto, dream: cf.dream, tutorial: cf.tutorial
+        personality: cf.personality, ritual: cf.ritual, song: cf.song, motto: cf.motto, dream: cf.dream, tutorial: cf.tutorial,
+        realName: real ? A.fullName(real) : ''
       });
       XC.state = state;
       XC.activeSquad = state.career.sq;
       XC.save();
       XC.audio.fanfare();
-      XC.go('look', { id: state.career.id, backScreen: 'career' });
+      // Real runners keep their photo, so there's no look to pick.
+      if (state.career.real) XC.go('career');
+      else XC.go('look', { id: state.career.id, backScreen: 'career' });
     },
 
     legend() {
@@ -434,7 +530,8 @@
         tile('phone', 'Phone', unread ? `${unread} unread · text ${CR.coachName(state)}` : `Teammates and ${CR.coachName(state)}`, () => XC.go('phone'), 'P', unread ? String(unread) : null),
         tile('team', 'Team & rival', rival ? `Rival: ${A.fullName(rival)} (${c.h2h.w}–${c.h2h.l})` : `#${st.rank} of ${st.n} on the depth chart`, () => XC.go('careerteam'), 'T'),
         tile('profile', 'Profile & events', `${TR.eventsOf(a, 'indoor').concat(TR.eventsOf(a, 'outdoor')).map((e) => TR.EVENTS[e].short).filter((v, i, arr) => arr.indexOf(v) === i).join(', ') || 'Pick your events'}`, () => XC.go('careerprofile'), 'I'),
-        tile('look', 'Your look', 'Hair, face, kit', () => XC.go('look', { id: a.id, backScreen: 'career' }), 'L'),
+        // Real runners keep their roster photo, so there's no look to edit.
+        a.real ? null : tile('look', 'Your look', 'Hair, face, kit', () => XC.go('look', { id: a.id, backScreen: 'career' }), 'L'),
         tile('schedule', 'Schedule', 'Cross country and track', () => XC.go('schedule'), 'S'),
         tile('settings', 'Settings', 'Sound, theme, tutorial', () => XC.go('settings'), null));
 
@@ -462,7 +559,7 @@
       if (k === 't') { XC.go('careerteam'); return true; }
       if (k === 'i') { XC.go('careerprofile'); return true; }
       if (k === 's') { XC.go('schedule'); return true; }
-      if (k === 'l' && CR.you(XC.state)) { XC.go('look', { id: XC.state.career.id, backScreen: 'career' }); return true; }
+      if (k === 'l' && CR.you(XC.state) && !CR.you(XC.state).real) { XC.go('look', { id: XC.state.career.id, backScreen: 'career' }); return true; }
       return false;
     },
 
@@ -965,11 +1062,12 @@
       });
 
       const profile = ui.panel('About you', h('div', { class: 'career-form-grid' },
-        field('cp-first', 'First name', text('cp-first', a.first, (v) => { if (v) a.first = v; }, { maxlength: '18' })),
-        field('cp-last', 'Last name', text('cp-last', a.last, (v) => { if (v) a.last = v; }, { maxlength: '20' })),
+        // A real runner's name and hometown come from the roster.
+        a.real ? null : field('cp-first', 'First name', text('cp-first', a.first, (v) => { if (v) a.first = v; }, { maxlength: '18' })),
+        a.real ? null : field('cp-last', 'Last name', text('cp-last', a.last, (v) => { if (v) a.last = v; }, { maxlength: '20' })),
         field('cp-nick', 'Nickname', text('cp-nick', p.nickname, (v) => { p.nickname = v; }, { maxlength: '16' })),
         field('cp-number', 'Jersey number', number),
-        field('cp-home', 'Hometown', text('cp-home', a.hometown, (v) => { if (v) a.hometown = v; }, { maxlength: '32' })),
+        a.real ? null : field('cp-home', 'Hometown', text('cp-home', a.hometown, (v) => { if (v) a.hometown = v; }, { maxlength: '32' })),
         field('cp-hs', 'High school', text('cp-hs', p.highSchool, (v) => { p.highSchool = v; }, { maxlength: '36' })),
         field('cp-major', 'Major', select('cp-major', p.major, CR.MAJORS.map((m) => [m.id, m.label]), (v) => { p.major = v; }), 'Changing majors changes how hard your exams are.'),
         field('cp-ritual', 'Pre-race ritual', select('cp-ritual', p.ritual, CR.RITUALS.map((r) => [r, r]), (v) => { p.ritual = v; })),
@@ -996,7 +1094,7 @@
 
       this.root.appendChild(h('div', { class: 'career-profile' },
         h('div', { class: 'stack' }, idCard(state, { compact: true }),
-          h('div', { class: 'actions' }, ui.button('Change your look', () => XC.go('look', { id: a.id, backScreen: 'careerprofile' }), { variant: 'ghost', key: 'L', attrs: btnNav })),
+          a.real ? null : h('div', { class: 'actions' }, ui.button('Change your look', () => XC.go('look', { id: a.id, backScreen: 'careerprofile' }), { variant: 'ghost', key: 'L', attrs: btnNav })),
           events),
         profile));
       const el = focusId && document.getElementById(focusId);
@@ -1016,14 +1114,16 @@
     },
 
     onKey(e) {
-      if (e.key.toLowerCase() === 'l') {
+      if (e.key.toLowerCase() === 'l' && !CR.you(XC.state).real) {
         XC.go('look', { id: XC.state.career.id, backScreen: 'careerprofile' });
         return true;
       }
       return false;
     },
     legend() {
-      return [{ key: 'L', label: 'Look', action: () => XC.go('look', { id: XC.state.career.id, backScreen: 'careerprofile' }) }, { key: 'Esc', label: 'Back', action: () => XC.go('career') }];
+      const look = { key: 'L', label: 'Look', action: () => XC.go('look', { id: XC.state.career.id, backScreen: 'careerprofile' }) };
+      const you = XC.state && CR.isCareer(XC.state) && CR.you(XC.state);
+      return (you && !you.real ? [look] : []).concat([{ key: 'Esc', label: 'Back', action: () => XC.go('career') }]);
     },
     back() {
       XC.go('career');

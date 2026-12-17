@@ -5172,6 +5172,37 @@ button.hub-tile:is(:hover, :focus-visible) :is(.case__cup, .case__medal) {
   opacity: 0.5;
 }
 
+.choice-card--art {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.choice-card--art .portrait {
+  width: 48px;
+  height: 48px;
+}
+
+.choice-cards--roster {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  max-height: 520px;
+  overflow-y: auto;
+  padding: 4px;
+  overscroll-behavior: contain;
+}
+
+.school-option__real {
+  font-weight: 800;
+  color: var(--team-text);
+}
+
+.school-option[aria-pressed='true'] .school-option__real {
+  color: inherit;
+}
+
+.career-menu > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .choice-card__input {
   width: 20px;
   height: 20px;

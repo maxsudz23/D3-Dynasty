@@ -16,6 +16,10 @@
   const CHANGELOG = [
     {
       date: 'Dec 16, 2026',
+      text: 'Career mode at WashU can now start as a real runner: pick anyone on the men’s or women’s roster and play out the rest of their career with their real ratings, class year and photo.'
+    },
+    {
+      date: 'Dec 16, 2026',
       text: 'New: career mode. Sign as a blue chip, recruit or walk-on, design your runner and pick your track events, then live four years at a real D3 program: choose how hard to run each workout, text your coach, answer teammates about parties and study nights, keep your GPA up, chase season goals and a rival, and see your legacy at graduation.'
     },
     {
@@ -33,10 +37,6 @@
     {
       date: 'Nov 24, 2026',
       text: 'Every upgrade on the Facilities screen now has its own cartoon: a training room, a track, bleachers and a championship finish arch, in your team colors. Each one stays faded until you build it.'
-    },
-    {
-      date: 'Nov 17, 2026',
-      text: 'The franchise menu is now a wall of blocks that scrolls sideways. Hover a block to bring it to life: a new runner on the depth chart, a calendar tearing off pages, a buzzing phone, a glowing trophy case and more.'
     }
   ];
 
