@@ -379,11 +379,25 @@
     const roster = CR.roster(state);
     const ready = (a) => S().raceReady(state, a);
     roster.sort((x, y) => (ready(y) - ready(x)) || (CR.coachScore(state, y) - CR.coachScore(state, x)));
+    // A promised varsity spot holds even if the numbers slip after it.
+    const c = state.career;
+    const you = CR.you(state);
+    if (c && c.block && c.block.varsity && you && ready(you)) {
+      const healthy = roster.filter(ready);
+      if (healthy.indexOf(you) > 6) {
+        roster.splice(roster.indexOf(you), 1);
+        roster.splice(roster.indexOf(healthy[6]), 0, you);
+      }
+    }
   };
 
   // Where you stand: { rank (1-based among those who can race), slot in
   // the lineup or null, ready, gapTo7 (coach-score points behind 7th) }.
+  // The depth chart is re-sorted first: ratings, form, fatigue and the
+  // coach's trust change during a block (workout day, texts, a promised
+  // varsity spot), and race day uses the same order.
   CR.standing = function (state) {
+    CR.setDepth(state);
     const you = CR.you(state);
     const roster = CR.roster(state);
     const ready = (a) => S().raceReady(state, a) && !a.benched;

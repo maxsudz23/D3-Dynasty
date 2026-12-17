@@ -389,9 +389,23 @@
       const win = fin.length ? fin[0].time : 120;
       const packTime = win * 1.015;
       const k = 1.5 + 5 * (race.sim.tac || 0);
+      // How far (in meters) a runner's race shape can put them ahead of or
+      // behind their even-paced position. Tactical races stay tighter.
+      const swing = (6 + 3.4 * Math.sqrt(this.meters / 100)) * (1 - 0.4 * (race.sim.tac || 0));
       this.entries = race.sim.all.map((e) => {
         const t = e.time || (fin.length ? fin[fin.length - 1].time : win) * 1.05;
-        return { e, T: t, Tm: Math.max(packTime, t / 1.12), k, team: teamFor(state, e.teamId), dnfAt: e.dnf ? 0.45 + 0.4 * ((e.runner.stats.dur % 7) / 7) : null };
+        // Race shape, seeded per runner and race: grinders go to the front
+        // and fade, kickers sit back and close, and everyone surges or
+        // drifts mid-race. It's zero at the gun and at the line, so places
+        // and times are exactly the simulated ones; only the order on the
+        // way changes.
+        const st = e.runner.stats;
+        const rng = U.mulberry32(U.hash(`shape|${e.runner.id}|${race.ev}|${race.sq}|${t}`));
+        const front = U.clamp(((st.end + st.dur) / 2 - (st.spd + st.kck) / 2) / 12 + U.gauss(0, 0.6, rng), -1.2, 1.2);
+        return {
+          e, T: t, Tm: Math.max(packTime, t / 1.12), k, team: teamFor(state, e.teamId), dnfAt: e.dnf ? 0.45 + 0.4 * ((st.dur % 7) / 7) : null,
+          amp: swing / this.meters, front, surge: U.gauss(0, 0.45, rng), phi: rng() * Math.PI * 2
+        };
       });
       this.endTime = fin.length ? fin[fin.length - 1].time + 2 : win;
       this.scale = win / playSeconds(this.meters);
@@ -475,11 +489,16 @@
     // Share of the race run at time t: the pack holds near the leader's
     // pace, then the field strings out toward each runner's finish. In a
     // tactical race (high k) the pack stays together until late.
+    // Each runner's race shape (front-running, kicking, surges) rides on
+    // top and is zero at the start and the finish.
     progress(en, t) {
       if (t >= en.T) return 1;
       const w = (t / en.T) ** en.k;
-      const p = (1 - w) * (t / en.Tm) + w * (t / en.T);
-      return en.dnfAt !== null ? Math.min(p, en.dnfAt) : U.clamp(p, 0, 1);
+      const u = t / en.T;
+      const bump = Math.sin(Math.PI * u);
+      const shape = en.amp * bump * (en.front + en.surge * Math.sin(2 * Math.PI * u + en.phi));
+      const p = U.clamp((1 - w) * (t / en.Tm) + w * (t / en.T) + shape, 0, 1);
+      return en.dnfAt !== null ? Math.min(p, en.dnfAt) : p;
     },
 
     resize() {
